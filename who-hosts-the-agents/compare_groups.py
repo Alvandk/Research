@@ -7,7 +7,8 @@ jurisdiction with owners.csv, and compares the mix with the agentic attack hosts
 Also writes a hosting-only baseline from PeeringDB networks typed as Content.
 
 Free inputs (download the same day as the snapshot):
-  C2IntelFeeds    https://raw.githubusercontent.com/drb-ra/C2IntelFeeds/master/feeds/IPC2s-30day.csv (and IPC2s.csv)
+  C2IntelFeeds    https://github.com/drb-ra/C2IntelFeeds  feeds/IPC2s-90day.csv, IPPortC2s-90day.csv,
+                  domainC2swithURLwithIP-90day.csv (90-day window), plus IPC2s-30day.csv and IPC2s.csv
   abuse.ch SSLBL  https://sslbl.abuse.ch/blacklist/sslipblacklist.csv
   IPsum           https://raw.githubusercontent.com/stamparm/ipsum/master/ipsum.txt   (level >= 3 kept)
   ET compromised  https://rules.emergingthreats.net/blockrules/compromised-ips.txt
@@ -53,7 +54,10 @@ def ipset(path):
     return s
 h = pd.read_csv(hosts, dtype=str)
 agentic = set(h[h["exposed"] == "1"]["ip"])
-c2 = ipset(f"{comp}/IPC2s-30day.csv") | ipset(f"{comp}/IPC2s.csv") | ipset(f"{comp}/sslbl.csv")
+c2 = set()
+for f in ("IPC2s-90day.csv", "IPPortC2s-90day.csv", "domainC2swithURLwithIP-90day.csv",
+          "IPC2s-30day.csv", "IPC2s.csv", "sslbl.csv"):
+    c2 |= ipset(f"{comp}/{f}")
 ipsum = set()
 if os.path.exists(f"{comp}/ipsum.txt"):
     ipsum = {l.split()[0] for l in open(f"{comp}/ipsum.txt") if not l.startswith("#") and int(l.split()[1]) >= 3}

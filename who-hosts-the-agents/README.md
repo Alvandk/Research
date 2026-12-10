@@ -14,6 +14,7 @@ The study traces published AI attack infrastructure (ARTEX) to the ultimate owne
 | `owner_overrides.csv` | Hand-coded parents with evidence level (A, B, C) and sources |
 | `analysis.py` | Tables, hypothesis tests and figures |
 | `compare_groups.py` | Comparison with C2 servers, blocklisted and compromised hosts; hosting-only baseline |
+| `sensitivity_by_source.py` | Parent-jurisdiction mix by reporting source and leave-one-source-out |
 | `discover.py` | Optional discovery of unreported hosts (Shodan, Censys, crt.sh, ThreatFox); not used in the published snapshot |
 | `aggregates/` | Published result tables (no IP addresses) |
 | `test/` | Synthetic data for checking that the code runs |
@@ -33,9 +34,15 @@ python3 prepare_reference.py routeviews-rv2-YYYYMMDD-1200.pfx2as.gz YYYYMMDD.as-
 python3 build_owners.py ref/owners_auto.csv owner_overrides.csv ref/
 python3 analysis.py data/hosts.csv ref/owners_registered.csv ref/baseline.csv out/
 python3 compare_groups.py data/hosts.csv routeviews-rv2-YYYYMMDD-1200.pfx2as.gz ref/owners_registered.csv ref/baseline.csv pdb_net.json comp/ out/
+python3 sensitivity_by_source.py data/hosts.csv ref/owners_registered.csv 2026-12-09
 ```
 
 `seeds.csv` has columns `ip, source, reported_date`. The main specification uses registration-country coding (`owners_registered.csv`); `owners.csv` gives the operation-based upper bound.
+
+## Changes
+
+- v1.1.0: C2 comparison group expanded to 778 servers (C2IntelFeeds 30- and 90-day lists plus SSLBL); seed-source sensitivity analysis added.
+- v1.0.0: initial release.
 
 ## License
 

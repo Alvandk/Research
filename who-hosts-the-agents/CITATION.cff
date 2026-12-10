@@ -6,6 +6,6 @@ authors:
     given-names: Alvand
     affiliation: CMurk
     email: alvand@cmurk.org
-version: "1.0.0"
-date-released: 2026-12-09
+version: "1.1.0"
+date-released: 2026-12-10
 license: MIT
