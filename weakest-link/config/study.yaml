@@ -70,3 +70,6 @@ analysis:
 reporting:
   # Set after the hand check of 300 confirmed healthcare domain matches (share verified correct, 0-1).
   domain_precision: null
+  # OSF registration DOI, e.g. 10.17605/OSF.IO/XXXXX
+  osf_doi: null
+  second_reviewer: "Niusha Shirazi"   # independent linkage review and 20% notice second-coding

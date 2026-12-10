@@ -86,7 +86,7 @@ EOF
     python3 -m analysis.secondary
     [ -f "$D/link/coding_c1.csv" ] || python3 -m link.code_notices sheet ;;
   paper)
-    python3 -m analysis.report outputs/aggregates manuscript/generated
+    WL_FINAL=1 python3 -m analysis.report outputs/aggregates manuscript/generated
     python3 -m figures.make_figures manuscript/figures
     cp manuscript/generated/highlights.txt submission/highlights.txt
     (cd manuscript && latexmk -pdf -interaction=nonstopmode main.tex >/dev/null && cp main.pdf ../submission/manuscript.pdf)

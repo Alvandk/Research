@@ -7,6 +7,8 @@ Writes  <aggregates>/*.csv  and  <latex>/macros.tex, table_descriptives.tex, tab
         table_robustness.tex, results_text.tex, abstract_results.tex, discussion_findings.tex
 """
 import json
+import os
+import re
 import sys
 from pathlib import Path
 
@@ -17,6 +19,7 @@ from common import CFG, DATA
 
 A = DATA / "analysis"
 MIN = CFG["study"]["min_cell"]
+FINAL = os.environ.get("WL_FINAL") == "1"   # set by `./run.sh paper`: refuse to build with missing inputs
 LABEL = {"small_defense": "Small defense", "large_defense": "Large defense", "small_dental": "Small dental",
          "small_medical": "Small medical", "large_healthcare": "Large healthcare", "other_small": "Other small"}
 IND_LABEL = {"spf_missing": "No SPF record", "spf_permissive": "Permissive SPF", "dmarc_missing": "No DMARC record",
@@ -132,11 +135,16 @@ def main(agg_dir, tex_dir):
         m += macro("HTwoPCI", f"{f2(p['ci_low'])} to {f2(p['ci_high'])}")
         m += macro("HTwoPEvents", str(p["events"]))
         m += macro("HTwoPP", pfmt(p["p_one_sided"]))
-    prec = (CFG.get("reporting") or {}).get("domain_precision")
-    if prec is None:
-        print("WARNING: reporting.domain_precision not set in config/study.yaml", file=sys.stderr)
-    m += macro("DomainPrecision", pct(prec) + "\\%" if prec is not None else "--")
+    rep = CFG.get("reporting") or {}
+    prec, doi = rep.get("domain_precision"), rep.get("osf_doi")
     kp = DATA / "link" / "kappa.csv"
+    if FINAL:
+        missing = [n for n, ok in (("reporting.domain_precision", prec is not None), ("reporting.osf_doi", bool(doi)),
+                                   ("data/link/kappa.csv", kp.exists())) if not ok]
+        if missing:
+            sys.exit(f"Final build stopped; missing: {', '.join(missing)}")
+    m += macro("DomainPrecision", pct(prec) + "\\%" if prec is not None else "--")
+    m += macro("OSFDOI", f"\\url{{https://doi.org/{doi}}}" if doi else "--")
     if kp.exists():
         k = pd.read_csv(kp, index_col=0)["kappa"].dropna()
         m += macro("KappaRange", f"{f2(k.min())}--{f2(k.max())}")
@@ -272,6 +280,40 @@ def main(agg_dir, tex_dir):
              else "The data could not establish that practices serving military communities are no better protected than comparable practices.")
     (tex / "discussion_findings.tex").write_text(" ".join(s) + "\n")
 
+    # ---------- Implications and conclusion, keyed to the registered outcomes ----------
+    h1a, h1b, h1c = (c[k]["supported"] for k in ("H1a", "H1b", "H1c"))
+    h2 = c.get("H2", {}).get("supported", False)
+    h3 = c["H3"]["supported"]
+    imp = []
+    lead = ("Because these indicators carried a measurable signal for later hacking breaches, they can serve as a cheap leading measure of risk."
+            if h2 else
+            "The breach test did not show that these indicators predict hacking breaches, so they are best read as basic hygiene, the same controls DHS already requires of federal agencies \\citep{dhs2017bod1801}, rather than as a risk score.")
+    if h1a:
+        imp.append("For the defense industrial base, small contractors' weaker external posture matters now, because CMMC's phased rollout means many of them will not face third-party assessment until 2026--2028 \\citep{dod2025dfars}. " + lead +
+                   " Prime contractors could monitor them continuously across their own supply chains, and DoD across the base as a whole, without waiting for an assessment cycle.")
+    else:
+        imp.append("For the defense industrial base, the data did not show small contractors to be weaker than large ones after adjustment. CMMC's phased rollout \\citep{dod2025dfars} still leaves many small contractors unassessed until 2026--2028, and the prevalence figures in Table~\\ref{tab:descriptives} show where both groups fall short. " + lead)
+    if h1b or h1c:
+        which = " and ".join(x for x, ok in (("dental", h1b), ("medical", h1c)) if ok)
+        imp.append(f"For healthcare, small {which} practices showed weaker external posture than large healthcare organizations. The HIPAA Security Rule has no external-posture baseline; the deferred overhaul \\citep{{hhs2025securityrule}} is an opportunity to add one.")
+    else:
+        imp.append("For healthcare, small practices were not shown to be weaker than large organizations after adjustment. The HIPAA Security Rule still has no external-posture baseline, and the deferred overhaul \\citep{hhs2025securityrule} could add one for all covered entities.")
+    if h3:
+        imp.append("For the military health system, practices near installations were no better protected than other practices despite their likely patient base. TRICARE network participation is a natural lever: the contractors that credential network practices could require a short list of baseline controls, such as enforced DMARC, no internet-exposed RDP and patched remote-access appliances, from the practices that hold beneficiary data.")
+    else:
+        imp.append("For the military health system, the data could not establish whether practices near installations are protected differently from other practices; direct measurement of TRICARE network membership would settle the question.")
+    (tex / "discussion_implications.tex").write_text("\n\n".join(imp) + "\n")
+
+    weaker = h1a or h1b or h1c
+    concl = ["Small defense contractors and the practices that care for military families sit at the edges of national-security programs and hold data an adversary would value. This study measured how well they protect it from the outside, using only public data and a pre-registered plan."]
+    concl.append("Small organizations in these sectors showed weaker external posture than large ones in at least one registered comparison." if weaker
+                 else "The registered comparisons did not show small organizations in these sectors to be weaker than large ones.")
+    concl.append("That posture carried risk signal for later hacking breaches." if h2 else "The registered test did not show that posture predicts later hacking breaches.")
+    concl.append("Practices near military installations were no better protected than comparable practices." if h3
+                 else "Whether practices near military installations are protected differently remains open.")
+    concl.append("External posture can be measured, monitored and improved at low cost, and the code to do it is public.")
+    (tex / "conclusion.tex").write_text(" ".join(concl) + "\n")
+
     # ---------- Highlights (Computers & Security: 3-5 bullets, <= 85 characters each) ----------
     hl = [f"Pre-registered passive measurement of {n_total:,} U.S. organizations in six strata"]
     if len(h1s) == 3:
@@ -289,6 +331,17 @@ def main(agg_dir, tex_dir):
     for line in hl:
         assert len(line) <= 85, (len(line), line)
     (tex / "highlights.txt").write_text("\n".join(f"- {x}" for x in hl[:5]) + "\n")
+
+    # ---------- Abstract length (Computers & Security: <= 250 words) ----------
+    main_tex = Path(__file__).resolve().parents[1] / "manuscript" / "main.tex"
+    src = main_tex.read_text()
+    ab = src[src.index("\\begin{abstract}") + 16:src.index("\\end{abstract}")]
+    ab = ab.replace("\\input{generated/abstract_results}", (tex / "abstract_results.tex").read_text())
+    ab = ab.replace("\\Ntotal{}", f"{n_total:,}")
+    words = len(re.sub(r"\\[A-Za-z]+|[{}$]", " ", ab).split())
+    print(f"abstract: {words} words", file=sys.stderr)
+    if words > 250:
+        sys.exit(f"Abstract is {words} words; the journal limit is 250.")
     print("report written:", agg, tex)
 
 
