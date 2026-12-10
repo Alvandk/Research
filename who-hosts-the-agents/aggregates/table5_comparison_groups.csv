@@ -1,0 +1,5 @@
+group,addresses,Allied,China,Russia,Iran,Other
+Agentic attack hosts,2883,0.6171,0.324,0.0007,0.0,0.0583
+Conventional C2 servers,199,0.3015,0.5528,0.0452,0.0101,0.0905
+Multi-blocklist addresses,17472,0.6971,0.1528,0.0145,0.0023,0.1332
+Compromised hosts,1598,0.4587,0.1477,0.0094,0.0081,0.3761

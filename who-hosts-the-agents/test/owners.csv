@@ -1,0 +1,7 @@
+asn,provider,parent,parent_country
+1,ProvA,ParentA,US
+2,ProvB,ParentB,CN
+3,ProvC,ParentB,CN
+4,ProvD,ParentD,RU
+5,ProvE,ParentE,DE
+6,ProvF,ParentF,SG

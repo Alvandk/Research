@@ -1,0 +1,37 @@
+asn,provider,parent,parent_country,evidence_level,evidence
+45090,Tencent Cloud,Tencent Holdings Ltd,CN,A,Tencent annual report; CAIDA AS2Org
+132203,Tencent Cloud,Tencent Holdings Ltd,CN,A,Tencent annual report; CAIDA AS2Org
+45102,Alibaba Cloud,Alibaba Group Holding Ltd,CN,A,Alibaba annual report; CAIDA AS2Org
+37963,Alibaba Cloud,Alibaba Group Holding Ltd,CN,A,Alibaba annual report; CAIDA AS2Org
+55990,Huawei Cloud,Huawei Investment & Holding Co,CN,A,Huawei annual report; CAIDA AS2Org
+141679,China Telecom,China Telecom Corp Ltd,CN,A,State-owned; CAIDA AS2Org
+54600,RAKsmart (PEG TECH INC),PEG TECH INC,US,A,"raksmart.com/all/about.html names PEG TECH INC; California corporation 2012 (second coder)"
+55286,ServerMania (B2 Net Solutions),B2 Net Solutions Inc,CA,A,"ARIN org BNS-34, Stoney Creek ON; servermania.com/company"
+209605,Host Baltic,UAB Host Baltic,LT,C,"RIPE ORG-UHB3-RIPE, Kaunas LT"
+212271,C1V hosting (Lumanex),Lumanex Srl,IT,C,"RIPE ORG-CTTA1-RIPE; PeeringDB org 27953, Rome IT"
+36352,HostPapa,HostPapa Inc,CA,B,CAIDA AS2Org lists HostPapa; HostPapa is headquartered in Canada
+51167,Contabo,KKR & Co. Inc. (majority via KKR-managed funds),US,A,KKR and Oakley Capital announcements (second coder)
+31898,Oracle Cloud,Oracle Corp,US,A,SEC filings
+20473,Vultr (The Constant Company),The Constant Company LLC,US,A,ARIN; company site
+396982,Google Cloud,Alphabet Inc,US,A,SEC filings
+8075,Microsoft Azure,Microsoft Corp,US,A,SEC filings
+16509,Amazon Web Services,Amazon.com Inc,US,A,SEC filings
+14061,DigitalOcean,DigitalOcean Holdings Inc,US,A,SEC filings
+24940,Hetzner Online,Hetzner Online GmbH,DE,A,Company register
+16276,OVHcloud,OVH Groupe SA,FR,A,Euronext filings
+35916,MULTACOM,Multacom Corp,US,C,ARIN; Canyon Country CA
+138415,Yancy Limited,Yancy Limited,HK,C,"APNIC aut-num AS138415, country HK"
+152194,CTG Server,CTG Server Limited,HK,C,APNIC registration HK
+139659,LucidaCloud,LucidaCloud Limited,HK,C,APNIC registration HK
+138995,Antbox Networks,Antbox Networks Limited,HK,C,APNIC registration HK
+42960,VH Global,VH Global Limited,HK,C,Registration HK
+45753,Netsec,Netsec Limited,HK,C,APNIC registration HK
+154177,Light Node,Light Node Limited,HK,C,APNIC registration HK
+401701,cognetcloud,cognetcloud INC (operated from HK),HK,B,"ARIN registrant Sheridan WY shell address; announced space registered to Cloud Innovation Ltd/Vapeline Technology (HK); hosts geolocated to Hong Kong (ipinfo, ipregistry)"
+401696,cognetcloud,cognetcloud INC (operated from HK),HK,B,Same operator as AS401701
+402506,Zenixcloud,Zenixcloud Inc (operated from HK),HK,B,"ARIN registrant Denver CO, registered May 2026; announces Cognetcloud and Vapeline Technology (HK) prefixes; hosts geolocated to Hong Kong"
+979,NetLab Global,NetLab Global (operated from HK),HK,B,"ARIN org HOSTH-5 New York; RIPE org ORG-NG295-RIPE address Kwai Chung, Hong Kong; most hosts geolocated to Hong Kong"
+54801,Zillion Network,Zillion Network Inc (operated from HK),HK,B,"ARIN registrant Newark DE; route objects maintained by LARUS-SERVICE-MNT (Larus, HK); inetnums country HK; Cloud Innovation space"
+400619,Arosscloud,AROSSCLOUD INC (operated from HK),HK,B,ARIN registrant Denver CO; prefixes registered to Arosscloud INC (HK) and ZUN CLOUD LIMITED (HK)
+62468,VpsQuan,VpsQuan LLC (operated from HK),HK,B,ARIN registrant Colorado Springs CO; netblocks with Kwai Chung HK addresses; site hkcloudx.com; builtwith: Chinese VPS hosting registered in USA
+43180,Trunk Networks,Trunk Networks Ltd,GB,C,Companies House SC351063 (Scotland); CAIDA lists SC (second coder)
