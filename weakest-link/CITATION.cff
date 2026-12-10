@@ -1,0 +1,11 @@
+cff-version: 1.2.0
+message: "If you use this code, please cite the article."
+title: "The Weakest Link: External Security Posture of Small Defense Contractors and Dental/Medical Practices as a National-Security Supply-Chain Risk (replication code)"
+authors:
+  - family-names: Kiumarsi
+    given-names: Alvand
+    affiliation: CMurk
+    email: alvand@cmurk.org
+    orcid: "https://orcid.org/0009-0001-0400-635X"
+version: "0.1.0"
+license: MIT

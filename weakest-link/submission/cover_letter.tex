@@ -1,0 +1,27 @@
+\documentclass[11pt]{letter}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage[hidelinks]{hyperref}
+\signature{Alvand Kiumarsi\\CMurk\\alvand@cmurk.org\\ORCID 0009-0001-0400-635X}
+\address{}
+
+\begin{document}
+\begin{letter}{The Editors\\Computers \& Security}
+\opening{Dear Editors,}
+
+I am submitting the research article ``The Weakest Link: External Security Posture of Small Defense Contractors and Dental and Medical Practices as a National-Security Supply-Chain Risk'' for consideration in \emph{Computers \& Security}.
+
+Small defense subcontractors and the dental and medical practices that treat military families hold data that matters to national security, and CISA, the FBI and the NSA have documented state actors targeting small contractors. Nobody has measured how well these organizations protect that data. This paper does, using public data only: twelve externally observable weaknesses across email authentication, web and TLS configuration, exposed services and known-exploited software, measured for six strata of U.S.\ organizations and linked to hacking breaches reported to HHS and the California Attorney General.
+
+\input{../manuscript/generated/discussion_findings}
+
+The study was pre-registered on the Open Science Framework before any posture data were collected. Measurement was passive, results are reported only in aggregate, and no organization is named. The validation against breaches builds on Liu et al.\ (2015) and Mulugeta et al.\ (2022) and is not presented as a new method. The paper does not claim that any breach enabled espionage; it asks whether organizations that hold national-security-relevant data protect it worse than large organizations. Code and aggregate tables are public.
+
+I believe the paper fits the journal's focus on measurement-driven security research with direct practical consequences, here for CMMC implementation in the defense industrial base and for the pending revision of the HIPAA Security Rule.
+
+I disclose that I founded and lead intSignal, a managed IT and security company serving small businesses, and CMurk, a nonprofit providing cybersecurity recovery help to small businesses. The research was done under CMurk, and no study data were shared with intSignal. The manuscript is not under consideration elsewhere, and I am its sole author. I request the subscription (non-open-access) publication route.
+
+\closing{Sincerely,}
+\end{letter}
+\end{document}

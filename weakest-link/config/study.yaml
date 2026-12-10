@@ -1,0 +1,72 @@
+# Study configuration. Values here are fixed by the OSF pre-registration.
+# Change nothing in this file after registration without logging a deviation.
+
+study:
+  seed: 20261209
+  user_agent: "CMurk-research/1.0 (+https://cmurk.org/research; alvand@cmurk.org)"
+  collection_window_days: 14
+  min_cell: 10                 # suppression threshold for every published cell
+
+periods:
+  dod_awards_start: "2020-10-01"   # FY2021
+  dod_awards_end: "2026-09-30"     # FY2026
+  breach_retro_start: "2021-01-01"
+  breach_exclusion_lookback: "2015-01-01"
+  prospective_months: 12
+
+strata:
+  small_defense:    {target: 5000}
+  large_defense:    {target: 1000}
+  small_dental:     {target: 5000}
+  small_medical:    {target: 5000}
+  large_healthcare: {target: 1000}
+  other_small:      {target: 5000}
+
+size_rules:
+  small_medical_max_clinicians: 10
+  large_healthcare_min_clinicians: 100
+  min_near_base_small_practices: 1500
+
+taxonomy:
+  dental_prefix: "1223"            # NUCC dentist family (122300000X and specialties)
+  group_prefixes: ["193", "261Q"]  # multi-specialty / single-specialty groups, clinics
+  physician_prefixes: ["207", "208"]
+
+other_small_excluded_naics_prefixes: ["62"]   # health care and social assistance
+
+military:
+  primary_radius_miles: 10
+  buffer_outer_miles: 25
+  sensitivity_radii_miles: [5, 10, 25]
+
+posture:
+  dns_qps: 10
+  dns_backend: udp               # udp | doh  (doh where outbound port 53 is blocked)
+  resolvers: ["1.1.1.1", "8.8.8.8"]
+  doh_url: "https://dns.google/resolve"
+  dkim_selectors: [default, selector1, selector2, google, k1, k2, mail, dkim, s1, s2, smtp, mxvault, zoho, everlytickey1, everlytickey2]
+  shared_host_domain_threshold: 20
+  min_indicators_pwi: 9
+  min_indicators_hist_pwi: 6
+  hist_snapshot_max_days_before: 180
+  vpn_products: [fortinet, fortigate, fortios, ivanti, pulse secure, citrix, netscaler, sonicwall, globalprotect, pan-os]
+  risky_services:
+    rdp: [3389]
+    smb_telnet_db: [445, 23, 3306, 1433, 5432, 27017, 6379, 9200]
+  cdn_cloud_asn: [13335, 16509, 14618, 15169, 396982, 8075, 20940, 16625, 54113, 209242, 19551, 32934]
+
+censys_history:
+  # Set from the schema Censys grants with research access; check with `python3 -m collect.censys_history schema`.
+  table: "censys-io.universal_internet_dataset_v2.base"
+  date_col: "snapshot_date"
+  billing_project: null
+
+analysis:
+  alpha_family: 0.05
+  tost_bound_sd: 0.2
+  matching_ratio: 4
+  firth_events_per_param: 10
+
+reporting:
+  # Set after the hand check of 300 confirmed healthcare domain matches (share verified correct, 0-1).
+  domain_precision: null

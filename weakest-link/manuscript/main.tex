@@ -1,0 +1,235 @@
+\documentclass[preprint,review,12pt]{elsarticle}
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+\usepackage{lineno}
+\modulolinenumbers[5]
+
+\graphicspath{{figures/}}
+\input{generated/macros}
+
+\journal{Computers \& Security}
+
+\begin{document}
+
+\begin{frontmatter}
+
+\title{The Weakest Link: External Security Posture of Small Defense Contractors and Dental and Medical Practices as a National-Security Supply-Chain Risk}
+
+\author{Alvand Kiumarsi\corref{cor1}}
+\ead{alvand@cmurk.org}
+\cortext[cor1]{Corresponding author. ORCID: 0009-0001-0400-635X.}
+\affiliation{organization={CMurk},
+             country={United States}}
+
+\begin{abstract}
+Small defense contractors and small dental and medical practices hold data that matters to national security: defense program information, and the personal and health records of servicemembers and their families. State actors are known to target small contractors. We measured, from public data only, whether these organizations protect such data worse than large organizations, and whether that external posture predicts breaches. A pre-registered study scored \Ntotal{} randomly sampled organizations in six strata on twelve externally observable weaknesses in email authentication, web and TLS configuration, exposed services and known-exploited software, combined into a Posture Weakness Index (PWI). Posture was linked to hacking breaches reported to the U.S.\ Department of Health and Human Services and the California Attorney General in a matched case-control design using historical internet-scan snapshots. Practices near military installations were compared with other practices using a non-superiority test. \input{generated/abstract_results}No individual organization is identified, and no claim is made that any breach enabled espionage.
+\end{abstract}
+
+\begin{keyword}
+external security posture \sep defense industrial base \sep healthcare cybersecurity \sep supply-chain risk \sep email authentication \sep breach prediction \sep pre-registration
+\end{keyword}
+
+\end{frontmatter}
+
+\linenumbers
+
+%% ---------------------------------------------------------------
+\section{Introduction}
+\label{sec:intro}
+
+The organizations that sit at the edges of national-security programs are often the smallest. A machine shop that makes one part for a weapons system, a software firm that writes code for a logistics contract, and a dental practice near an Army post that treats military families all hold data an adversary would value. None of them has a security team. In February 2022, CISA, the FBI and the NSA reported that Russian state actors had targeted cleared defense contractors from at least January 2020, including small contractors and subcontractors with varying levels of security resources, using spearphishing, credential harvesting, password spraying and exploits of known vulnerabilities \citep{cisa2022aa22047a}. Every one of those techniques works better against an organization whose external defenses are weak.
+
+Federal policy has started to act on the contractor side. The Cybersecurity Maturity Model Certification (CMMC) program was codified in 32 CFR part 170 in October 2024 \citep{dod2024cmmc}, and its acquisition rule took effect on 10 November 2025 with a four-phase rollout through November 2028 \citep{dod2025dfars}. On the healthcare side, the HIPAA Security Rule has not been substantially revised since 2013; a proposed overhaul was published in January 2025 \citep{hhs2025securityrule} and, as of this writing, final action has been deferred to July 2027. Enforcement has reached the military health system directly: in February 2025 the administrator of TRICARE's managed care contract agreed to pay \$11.25 million to resolve allegations that it falsely certified compliance with contractual cybersecurity requirements \citep{doj2025hnfs}.
+
+What is missing is measurement. Large federal contractors were measured for email authentication in 2018 \citep{valimail2018contractors,gca2018contractors}, and external posture has been shown to carry signal about future incidents in mixed populations of mostly large organizations \citep{liu2015cloudy,mulugeta2022posture}. Small defense suppliers and the healthcare practices that serve military communities have not been measured at scale, and no study has linked their posture to breach outcomes.
+
+This paper asks three questions:
+\begin{enumerate}
+\item[RQ1] Do small defense contractors and small dental and medical practices have measurably weaker external security posture than large organizations?
+\item[RQ2] Does external posture predict breaches in these groups?
+\item[RQ3] Do practices serving military communities hold national-security-relevant data under protection no stronger than comparable practices?
+\end{enumerate}
+
+The contributions are empirical. (i) A pre-registered, passive, multi-sector measurement of external posture across six strata of U.S.\ organizations. (ii) A validation of that measurement against breach outcomes in these specific groups, using historical scan data to avoid measuring posture after remediation, and a prospective replication. The validation approach follows prior work and is not claimed as new. (iii) A test of whether practices near military installations, which are likely to treat servicemembers and their families, are any better protected than other practices, together with the data types their breach notices report. The claim tested throughout is limited: that these organizations hold national-security-relevant data and protect it worse. No breach in the data is claimed to have caused or enabled espionage.
+
+%% ---------------------------------------------------------------
+\section{Background and related work}
+\label{sec:related}
+
+\subsection{External posture and incident forecasting}
+\citet{liu2015cloudy} showed that externally observable properties of an organization's network, including mismanagement symptoms such as open resolvers and misconfigured certificates and signals of malicious activity, can forecast reported incidents with a random-forest classifier trained on more than a thousand incident reports. \citet{mulugeta2022posture} used Censys host configurations for 200 victim and 600 non-victim organizations from 2017--2018 and reported organization-level accuracy of about 0.73, with misconfigured or untrusted HTTPS services among the most informative features; their performance depended on how non-victims were selected. \citet{vermeer2024outside} examined how external measurements relate to internal security outcomes and cautioned that external metrics capture only part of an organization's security. This study adopts the external-posture idea but differs in three ways: it targets small organizations in defense and healthcare, it matches non-victims on sector, size, state and email platform, and it replaces a trained classifier with a small set of pre-registered confirmatory tests.
+
+\subsection{Email authentication among federal contractors}
+DMARC lets a domain owner tell receiving mail servers to quarantine or reject mail that fails SPF or DKIM alignment \citep{rfc7489,rfc7208,rfc6376}. After DHS Binding Operational Directive 18-01 required DMARC for federal agencies \citep{dhs2017bod1801}, two 2018 studies examined contractors. Valimail found that only 5 of the 98 largest FY2017 federal contractors enforced DMARC \citep{valimail2018contractors}, and the Global Cyber Alliance found one of the top 50 federal IT contractors at full enforcement \citep{gca2018contractors}. Both covered only the largest firms.
+
+\subsection{Threat and enforcement context}
+Beyond AA22-047A, the 2026 Verizon Data Breach Investigations Report found that exploitation of vulnerabilities overtook credential abuse as the leading initial access vector and that small organizations accounted for most ransomware victims \citep{verizon2026dbir}. DOJ's civil cyber-fraud settlements with contractors \citep{doj2025hnfs} are allegations resolved without findings of liability; this paper cites them only as context for the regulatory stakes.
+
+%% ---------------------------------------------------------------
+\section{Hypotheses}
+\label{sec:hyp}
+
+The hypotheses, models and decision rules were registered on the Open Science Framework before any posture data were collected (registration DOI in the Data availability statement). Five confirmatory tests form one family, Holm-corrected at familywise $\alpha = 0.05$ \citep{holm1979}:
+\begin{description}
+\item[H1a] Small defense contractors have a higher mean PWI than large defense contractors.
+\item[H1b] Small dental practices have a higher mean PWI than large healthcare organizations.
+\item[H1c] Small medical practices have a higher mean PWI than large healthcare organizations.
+\item[H2] Higher historical PWI before an index date is associated with higher odds of a later hacking or IT breach.
+\item[H3] Small practices within 10 miles of a DoD installation do not have better posture than small practices more than 25 miles from any installation, tested as non-superiority with a margin of 0.2 standard deviations of PWI.
+\end{description}
+A prospective replication of H2 (H2-P) over the 12 months after the snapshot was registered outside the family. All other analyses are exploratory. H3 is framed as non-superiority because the national-security argument does not require military-serving practices to be worse than their peers, only that they are no better while holding more sensitive data; a non-superiority test makes that claim falsifiable \citep{schuirmann1987tost,lakens2017equivalence}.
+
+%% ---------------------------------------------------------------
+\section{Data and methods}
+\label{sec:methods}
+
+\subsection{Sampling frames and strata}
+The unit of analysis is an organization identified by one registrable domain. Six strata were sampled at random within stratum using a registered seed.
+\emph{Defense}: entities in the SAM.gov public entity extract with a DoD prime contract or reported subaward in USASpending.gov between FY2021 and FY2026. Size followed the SAM small-business indicator for the entity's primary NAICS code, falling back on the contracting officers' size determinations on DoD prime awards where SAM was silent.
+\emph{Other small}: active SAM small businesses with no DoD awards and a non-healthcare primary NAICS code (comparator).
+\emph{Dental}: organizational NPIs in NPPES with a primary dental taxonomy and a single practice location.
+\emph{Medical}: organizational NPIs with physician-group taxonomies; groups with ten or fewer clinicians in the CMS Doctors and Clinicians file formed the small stratum.
+\emph{Large healthcare}: groups with at least 100 clinicians, and hospitals in the CMS Hospital General Information file.
+Target sizes were 5,000 per small stratum and 1,000 per large stratum after domain confirmation. Frame sizes and exclusions by stratum are reported in the supplementary aggregate tables.
+
+\subsection{Domain discovery}
+SAM.gov entities report a URL, used after normalization and confirmed by the organization's name on the homepage. Healthcare frames carry no URL, so candidate domains were generated from the practice name and accepted only if the homepage showed the same name together with the same street address or telephone number. Parked domains, directory and social-media pages, and duplicates were excluded. A hand check of 300 randomly drawn healthcare matches found \DomainPrecision{} of them correct.
+
+\subsection{Posture measurement}
+Measurement was passive. The only interactions with an organization's systems were standard public DNS queries and, per candidate domain, a robots.txt request and one homepage request, the same request that confirmed the domain. Exposure and software data came from Censys under its research-access program \citep{durumeric2015censys,censysresearch}; subdomains came from Certificate Transparency logs. No port scan, vulnerability check, path enumeration or login attempt was made. Domain confirmation and all posture measurement ran in one interleaved window of no more than 14 days, ending at the snapshot date T0.
+
+Twelve binary indicators, each scored 1 for a weakness, were fixed before collection: (1) no SPF record; (2) permissive SPF (\texttt{+all}, \texttt{?all}, no \texttt{all} mechanism, or more than ten DNS lookups); (3) no DMARC record; (4) DMARC policy \texttt{p=none}; (5) no working HTTPS; (6) invalid, expired or mismatched certificate; (7) TLS 1.0 or 1.1 accepted \citep{rfc8996}; (8) no HSTS header \citep{rfc6797}; (9) RDP exposed; (10) SMB, Telnet or a database service exposed; (11) a remote-access or VPN portal whose product and version appear in the CISA Known Exploited Vulnerabilities (KEV) catalog \citep{cisakev}; (12) any exposed product and version listed in KEV. Exposure indicators counted only IP addresses attributable to the organization: addresses from its A or MX records or CT-log subdomains, excluding CDN and major cloud ranges and shared hosts with more than 20 unrelated domains. The PWI is the share of observed indicators scored 1, computed when at least nine were observed. DKIM was recorded but excluded from the index because it can be detected only by guessing selectors.
+
+\subsection{Breach outcomes and linkage}
+Breach records came from the HHS Office for Civil Rights breach portal, which lists HIPAA breaches affecting 500 or more individuals \citep{hhsbreachportal}, and the California Attorney General's breach list, which publishes a sample notice for each breach affecting 500 or more California residents \citep{caagbreach}. In-scope breaches were those typed Hacking/IT Incident by HHS or whose California notice described unauthorized access to a network, system or email account; losses, thefts, paper records and insider misuse were excluded. Each California notice was coded for the data types it lists (Social Security number, health data, insurance or member identifier, financial account, driver's license or passport, military identifier); a second coder independently coded a 20\% sample, with Cohen's $\kappa$ of \KappaRange{} across data types. Records were linked to frame organizations by normalized name and state; every candidate pair was reviewed by hand under pre-set rules without access to posture values, and a second reviewer independently checked every accepted pair.
+
+\subsection{Military-serving practices}
+Practice addresses were geocoded with the U.S.\ Census Bureau geocoder and measured against DoD installation boundaries in the MIRTA dataset \citep{mirta}. Practices within 10 miles were classed as military-serving; practices more than 25 miles from any installation formed the comparison group; the 10--25-mile band was a buffer excluded from H3. Small practices within 10 miles were oversampled to at least 1,500; these additional practices were used in H3 and excluded from H1.
+
+\subsection{Statistical analysis}
+\emph{H1.} A fractional logit model \citep{papke1996fractional} of PWI on stratum, adjusted for state (pooled to census region below 30 organizations), email platform, website hosting type and log domain age, with HC3 robust standard errors. Each contrast is an average marginal difference in predicted PWI with a delta-method standard error, tested one-sided.
+\emph{H2.} Cases were frame organizations with an in-scope breach first reported from 1 January 2021 to the data freeze; the index date was the breach date. Up to four controls per case were drawn from the T0 sample with no breach listing since 2015, matched on stratum, state, size class and email platform. A historical PWI was computed from indicators 5--12 in the Censys snapshot closest to and at most 180 days before the index date; historical DNS is not freely available, so indicators 1--4 were excluded. Conditional logistic regression \citep{breslow1980} gives the odds ratio per standard deviation.
+\emph{H2-P.} Logistic regression of an in-scope breach within 12 months of T0 on standardized PWI with stratum fixed effects, using Firth's correction \citep{firth1993} when events were sparse.
+\emph{H3.} The H1 model restricted to small practices with a military-serving indicator; the average marginal difference was tested against a non-superiority margin of $-0.2$ SD. Two one-sided equivalence tests are reported as secondary.
+Robustness checks and exploratory analyses were pre-specified and are labeled as such.
+
+\subsection{Ethics and data handling}
+The units of analysis are organizations and every input is a public record or a passive observation equivalent to ordinary web and mail traffic, so the study was treated as non-human-subjects research; the author's organization has no institutional review board. Clinician names carried by solo practices were pseudonymized at ingestion. Results are reported only as aggregates with every cell at $n \geq 10$; no organization, domain or IP address is named in the paper, figures or released data. Aggregate findings on exposed known-exploited vulnerabilities were shared with CISA before publication, and no individual organization was contacted.
+
+%% ---------------------------------------------------------------
+\section{Results}
+\label{sec:results}
+
+\subsection{Sample}
+Table~\ref{tab:descriptives} reports indicator prevalence and mean PWI by stratum, and Fig.~\ref{fig:pwi} shows mean PWI with 95\% confidence intervals. Fig.~\ref{fig:subscores} breaks the index into its email, web and exposure components.
+
+\input{generated/table_descriptives}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\linewidth]{fig1_pwi_by_stratum.pdf}
+\caption{Mean Posture Weakness Index by stratum, with 95\% confidence intervals.}
+\label{fig:pwi}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{fig2_subscores.pdf}
+\caption{Mean share of indicators showing a weakness within each component of the index, by stratum.}
+\label{fig:subscores}
+\end{figure}
+
+\subsection{RQ1: size and sector}
+\input{generated/results_h1}
+
+\subsection{RQ2: posture and breaches}
+\input{generated/results_h2}
+
+\input{generated/results_h2p}
+
+\subsection{RQ3: practices serving military communities}
+\input{generated/results_h3}
+
+Fig.~\ref{fig:distance} shows mean PWI by distance band, and Fig.~\ref{fig:notices} the data types listed in California notices from breached small practices near installations and elsewhere.
+
+\input{generated/table_tests}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{fig3_confirmatory_estimates.pdf}
+\caption{Confirmatory estimates. Left: adjusted differences in PWI for H1a--H1c and H3, with the $\pm$0.2 SD band for H3. Right: odds ratio per standard deviation of historical PWI for H2.}
+\label{fig:effects}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\linewidth]{fig4_pwi_by_distance.pdf}
+\caption{Mean PWI of small dental and medical practices by distance to the nearest DoD installation boundary, with 95\% confidence intervals. The 10--25-mile band is the buffer excluded from H3.}
+\label{fig:distance}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\linewidth]{fig5_notice_data_types.pdf}
+\caption{Share of California Attorney General breach notices from small practices that list each data type, near installations and elsewhere (Wilson 95\% intervals). Groups with fewer than 10 notices are suppressed.}
+\label{fig:notices}
+\end{figure}
+
+\subsection{Robustness}
+Table~\ref{tab:robust} repeats the confirmatory contrasts with each indicator component removed, without organizations that had no attributable IP address, with defense size taken only from contracting officers' size determinations, with large healthcare limited to hospitals, at military radii of 5, 10 and 25 miles, and for H2 with only linkages confirmed by both reviewers.
+
+\input{generated/table_robustness}
+
+%% ---------------------------------------------------------------
+\section{Discussion}
+\label{sec:discussion}
+
+\subsection{Summary}
+\input{generated/discussion_findings}
+
+\subsection{Why posture at the edges matters}
+The defense industrial base and the military health system both depend on organizations far smaller than the primes and health systems that set their security programs. A small subcontractor holds drawings, specifications and correspondence about the systems it supports; a practice near an installation holds names, addresses, Social Security numbers, insurance identifiers and health histories of servicemembers and dependents. Individually these are modest holdings. In aggregate they describe who serves, where they live, and what the force is building. The techniques AA22-047A documents against contractors are the techniques the PWI's indicators make easier: unenforced DMARC makes impersonation easier, exposed RDP and outdated VPN appliances give direct entry, and known-exploited software needs no novel capability to use.
+
+\subsection{Implications}
+For the defense industrial base, CMMC's phased rollout means that many small contractors will not face third-party assessment until 2026--2028 \citep{dod2025dfars}. The external indicators measured here are cheap to observe and cheap to fix, and they could be monitored continuously by prime contractors for their own supply chains and by DoD for the base as a whole, without waiting for an assessment cycle. For healthcare, the HIPAA Security Rule has no external-posture baseline; the deferred overhaul \citep{hhs2025securityrule} is an opportunity to add one. For the military health system, TRICARE network participation is a natural lever: the TRICARE contractors that credential network practices could require a short list of baseline controls, such as enforced DMARC, no internet-exposed RDP and patched remote-access appliances, from the practices that hold beneficiary data.
+
+\subsection{Limitations}
+External posture is a partial view; it cannot see multifactor authentication, endpoint protection, backups or staff training, and the study's claims are limited to external posture. Breach lists capture only breaches large enough to cross the 500-record thresholds and reported as required, so smaller organizations' breaches are under-counted; this biases H2 toward the null. HHS covers only HIPAA-regulated entities and the California list only breaches reaching California residents, so defense contractors are under-represented among cases and defense-only results are exploratory. Organizations without a discoverable website were excluded; they are likely among the least digitally mature, which would make the small strata look better than they are. Distance to an installation is a proxy for serving military families, not a measure of it. Size definitions are operational and differ between the defense and healthcare frames. Historical DNS was unavailable, so the retrospective test omits email authentication; the prospective replication restores it.
+
+\subsection{Future work}
+Repeating the snapshot annually would show whether CMMC phases change the posture of small contractors. Linking TRICARE network status directly, where directory terms permit, would sharpen RQ3. State breach lists beyond California would add defense-sector cases.
+
+%% ---------------------------------------------------------------
+\section{Conclusion}
+\label{sec:conclusion}
+Small defense contractors and the practices that care for military families sit at the edges of national-security programs and hold data an adversary would value. This study measured how well they protect it from the outside, using only public data and a pre-registered plan, and tested whether that measurement carries risk signal. The organizations least able to defend themselves are part of the national-security supply chain whether or not their contracts or patient lists say so, and their external posture can be measured, monitored and improved at low cost.
+
+%% ---------------------------------------------------------------
+\section*{Declaration of competing interest}
+The author is founder, CEO, CFO and Secretary of INTSIGNA (dba intSignal), a managed IT, security and telecommunications services company that serves small businesses, and founder of CMurk, a 501(c)(3) nonprofit that provides cybersecurity recovery, forensics and compliance help to under-resourced small businesses. The research was conducted under CMurk. No study data, organization list or organization-level finding was shared with intSignal or used for commercial purposes.
+
+\section*{CRediT authorship contribution statement}
+\textbf{Alvand Kiumarsi:} Conceptualization, Methodology, Software, Data curation, Formal analysis, Investigation, Visualization, Writing -- original draft, Writing -- review \& editing, Project administration.
+
+\section*{Funding}
+This research did not receive any specific grant from funding agencies in the public, commercial, or not-for-profit sectors.
+
+\section*{Ethics statement}
+The study used public records and passive observation of organizations' public internet presence. No human participants were involved and no system was accessed beyond what any visitor or mail server does. Results are reported only in aggregate.
+
+\section*{Data availability}
+Code, the frozen pre-registration and aggregate result tables (cells $n \geq 10$) are available at \url{https://github.com/Alvandk/Research/tree/main/weakest-link}. The pre-registration is available on the Open Science Framework (DOI to be inserted at registration). Organization-level data are not shared to avoid identifying organizations with exposed weaknesses; they can be reproduced from the public sources with the released code.
+
+\section*{Declaration of generative AI and AI-assisted technologies in the writing process}
+During the preparation of this work the author used Claude (Anthropic) to draft analysis code and manuscript text. After using this tool, the author reviewed and edited the content as needed and takes full responsibility for the content of the published article.
+
+\bibliographystyle{elsarticle-num-names}
+\bibliography{refs}
+
+\end{document}
