@@ -1,0 +1,21 @@
+{
+  "title": "Who Hosts the Agents? Replication code and aggregate data",
+  "upload_type": "software",
+  "description": "Replication code and aggregate result tables for: Kiumarsi, A. (2026). 'Who Hosts the Agents? Measuring the Ownership of AI Attack Infrastructure and What It Means for Allied Cyber Policy.' CMurk. The code traces published AI attack infrastructure (ARTEX) to the ultimate owner of each hosting network using public databases only. Host-level data (IP addresses) are not included.",
+  "creators": [
+    {
+      "name": "Kiumarsi, Alvand",
+      "affiliation": "CMurk"
+    }
+  ],
+  "license": "MIT",
+  "keywords": [
+    "cybersecurity",
+    "AI-enabled cyber operations",
+    "attack infrastructure",
+    "hosting providers",
+    "cyber policy",
+    "ARTEX"
+  ],
+  "access_right": "open"
+}
