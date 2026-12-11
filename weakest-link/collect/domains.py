@@ -6,7 +6,7 @@ generated from the practice name and accepted only when the homepage shows the s
 the same street number + street name or the same phone number.
 
 The only network actions are DNS resolution of candidate names, robots.txt, and ONE homepage
-request per candidate domain. That same request supplies web indicators 5, 6 and 8
+request per candidate domain. That same request supplies web indicators 5, 6 and 8 and the header part of indicator 7
 (HTTPS availability, certificate validity, HSTS), so this step runs inside the registered
 collection window. Homepage HTML is kept only in memory.
 
@@ -63,6 +63,7 @@ def fetch_home(s, domain):
       web_no_https   1 if no HTTPS response with valid or invalid certificate
       web_cert_bad   1 if HTTPS answered but the certificate failed validation
       web_no_hsts    1 if the final HTTPS response lacks Strict-Transport-Security
+      server_headers Server and X-Powered-By values (used for the end-of-life check, indicator 7)
     """
     import requests
     rp = urllib.robotparser.RobotFileParser()
@@ -79,6 +80,7 @@ def fetch_home(s, domain):
         if r.url.startswith("https://"):
             web["web_no_https"] = 0
             web["web_no_hsts"] = int("strict-transport-security" not in {k.lower() for k in r.headers})
+        web["server_headers"] = " | ".join(filter(None, [r.headers.get("Server"), r.headers.get("X-Powered-By")]))
         if r.ok and "html" in r.headers.get("content-type", ""):
             return r, web
     except requests.exceptions.SSLError:
@@ -90,6 +92,7 @@ def fetch_home(s, domain):
         if r.url.startswith("https://"):
             web["web_no_https"] = 0
             web["web_no_hsts"] = int("strict-transport-security" not in {k.lower() for k in r.headers})
+        web["server_headers"] = " | ".join(filter(None, [r.headers.get("Server"), r.headers.get("X-Powered-By")]))
         if r.ok and "html" in r.headers.get("content-type", ""):
             return r, web
     except Exception:

@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Pipeline runner. Each stage is idempotent; run them in order.
 #   ./run.sh frames  SAM_ZIP NPPES_CSV DAC_CSV HOSPITAL_CSV MIRTA_GEOJSON
-#   ./run.sh window                 # 14-day collection window: domains, DNS, RDAP, CT, Censys, KEV  -> T0
+#   ./run.sh window                 # 14-day collection window: domains, DNS, RDAP, CT, InternetDB, KEV  -> T0
 #   ./run.sh breaches               # HHS OCR + CA AG pulls
 #   ./run.sh link                   # candidate pairs for manual review (frames + cases)
 #   ./run.sh cases FREEZE_DATE      # after review: apply links, measure cases, match controls, history
 #   ./run.sh analyze                # confirmatory, robustness, exploratory
 #   ./run.sh paper                  # aggregates, LaTeX inputs, figures, PDF
 #   ./run.sh prospective T0_DATE    # after the 12-month window closes
-# Environment: WL_DATA (raw data dir, outside the repo), WL_PSEUDO_KEY, CENSYS_TOKEN, [CENSYS_ORG_ID], [NVD_API_KEY]
+# Environment: WL_DATA (raw data dir, outside the repo), WL_PSEUDO_KEY
 set -euo pipefail
 cd "$(dirname "$0")"
 D="${WL_DATA:-data}"
@@ -29,8 +29,8 @@ case "$stage" in
     python3 -m collect.rdap "$S"
     python3 -m collect.exposure ct "$S"
     python3 -m collect.exposure resolve "$S"
-    python3 -m collect.exposure censys "$S"
     python3 -m collect.exposure kev "$S"
+    python3 -m collect.exposure internetdb "$S"
     python3 -m collect.exposure score "$S"
     python3 -m analysis.build_dataset
     date -u +%F > "$D/analysis/T0_DATE" ;;
@@ -80,7 +80,7 @@ c = pd.read_csv(f"{D}/frames/cases_with_domains.csv", dtype=str).merge(dns, on="
 c.to_csv(f"{D}/analysis/cases_posture.csv", index=False)
 EOF
     python3 -m analysis.match_controls "$1"
-    python3 -m collect.censys_history pull "$D/analysis/matched_sets.csv" ;;
+    python3 -m collect.web_history "$D/analysis/matched_sets.csv" ;;
   analyze)
     python3 -m analysis.confirmatory retro
     python3 -m analysis.secondary

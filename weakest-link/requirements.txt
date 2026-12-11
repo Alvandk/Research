@@ -11,4 +11,3 @@ tldextract>=5
 shapely>=2.0
 pyproj>=3.6
 pypdf>=4
-google-cloud-bigquery>=3   # only for collect/censys_history.py

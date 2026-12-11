@@ -24,7 +24,7 @@ LABEL = {"small_defense": "Small defense", "large_defense": "Large defense", "sm
          "small_medical": "Small medical", "large_healthcare": "Large healthcare", "other_small": "Other small"}
 IND_LABEL = {"spf_missing": "No SPF record", "spf_permissive": "Permissive SPF", "dmarc_missing": "No DMARC record",
              "dmarc_none": "DMARC not enforced", "web_no_https": "No working HTTPS", "web_cert_bad": "Invalid certificate",
-             "tls_old": "Accepts TLS 1.0/1.1", "web_no_hsts": "No HSTS", "rdp_exposed": "RDP exposed",
+             "eol_software": "End-of-life software", "web_no_hsts": "No HSTS", "rdp_exposed": "RDP exposed",
              "smb_telnet_db_exposed": "SMB/Telnet/database exposed", "vpn_kev": "VPN portal with KEV software",
              "kev_exposed": "Any KEV-listed software exposed"}
 ORDER = ["small_defense", "large_defense", "small_dental", "small_medical", "large_healthcare", "other_small"]

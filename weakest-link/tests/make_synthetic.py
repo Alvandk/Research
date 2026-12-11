@@ -40,7 +40,7 @@ s.to_csv(D / "frames" / "sample.csv", index=False)
 p = s["stratum"].map(BASE).values
 ind = {c: (rng.random(len(s)) < np.clip(p + rng.normal(0, 0.15, len(s)), 0.02, 0.95)).astype(float) for c in IND}
 X = pd.DataFrame(ind)
-X.loc[rng.random(len(s)) < 0.03, "tls_old"] = np.nan
+X.loc[rng.random(len(s)) < 0.03, "eol_software"] = np.nan
 dom = pd.DataFrame({"frame_id": s["frame_id"], "domain": s["domain"], "method": "generated", "confidence": 1.0,
                     "web_no_https": X["web_no_https"], "web_cert_bad": X["web_cert_bad"], "web_no_hsts": X["web_no_hsts"]})
 dom.to_csv(D / "frames" / "domains.csv", index=False)
@@ -52,7 +52,7 @@ pd.DataFrame({"domain": s["domain"], "spf_missing": X["spf_missing"], "spf_permi
 pd.DataFrame({"domain": s["domain"], "n_ips_observed": 2, "n_ips_attributed": 1,
               "no_attributable_ip": (rng.random(len(s)) < 0.2).astype(int),
               "hosting_type": rng.choice(["dedicated", "shared", "cdn_cloud"], len(s)),
-              "tls_old": X["tls_old"], "rdp_exposed": X["rdp_exposed"], "smb_telnet_db_exposed": X["smb_telnet_db_exposed"],
+              "eol_software": X["eol_software"], "rdp_exposed": X["rdp_exposed"], "smb_telnet_db_exposed": X["smb_telnet_db_exposed"],
               "vpn_kev": X["vpn_kev"], "kev_exposed": X["kev_exposed"], "vpn_exposed": (rng.random(len(s)) < 0.1).astype(int)}
              ).to_csv(D / "posture" / "exposure.csv", index=False)
 pd.DataFrame({"domain": s["domain"], "created": [f"{rng.integers(1998, 2025)}-06-01" for _ in range(len(s))]}
@@ -68,7 +68,7 @@ for k in range(160):
         case = int(j == 0)
         sets.append({"set_id": k, "frame_id": r.frame_id, "domain": r.domain, "case": case, "index_date": idx, "match_level": "state"})
         pr = 0.45 + 0.10 * case
-        hv = {c: float(rng.random() < pr) for c in IND[4:]}
+        hv = {c: float(rng.random() < pr) for c in IND[4:8]}
         hist.append({"domain": r.domain, "index_date": idx, "n_hosts": 3, "snapshot_date": idx, **hv})
 pd.DataFrame(sets).to_csv(D / "analysis" / "matched_sets.csv", index=False)
 pd.DataFrame(hist).to_csv(D / "posture" / "history.csv", index=False)

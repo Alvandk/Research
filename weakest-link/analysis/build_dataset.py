@@ -16,10 +16,10 @@ from common import CFG, DATA
 A = DATA / "analysis"
 A.mkdir(parents=True, exist_ok=True)
 IND = ["spf_missing", "spf_permissive", "dmarc_missing", "dmarc_none",
-       "web_no_https", "web_cert_bad", "tls_old", "web_no_hsts",
+       "web_no_https", "web_cert_bad", "eol_software", "web_no_hsts",
        "rdp_exposed", "smb_telnet_db_exposed", "vpn_kev", "kev_exposed"]
 EMAIL, WEB, EXPO = IND[:4], IND[4:8], IND[8:]
-HIST = IND[4:]
+HIST = IND[4:8]                      # web subscore: the indicators archives can reconstruct
 
 
 def pwi(df, cols, min_obs):
@@ -47,7 +47,7 @@ def build(sample=None, out=None):
             df[c] = pd.to_numeric(df[c], errors="coerce")
     # Exposure indicators are 0 (not missing) when no IP is attributable; the flag drives a robustness check
     na_ip = df["no_attributable_ip"] == 1
-    for c in EXPO + ["tls_old"]:
+    for c in EXPO:
         df.loc[na_ip & df[c].isna(), c] = 0
     df["pwi"] = pwi(df, IND, CFG["posture"]["min_indicators_pwi"])
     df["sub_email"] = df[EMAIL].mean(axis=1)

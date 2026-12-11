@@ -50,7 +50,7 @@ Template: OSF Preregistration. Frozen copy of the registered text; the OSF regis
 - **Frames:** SAM.gov entity extract (small-business flag, NAICS, entity URL); USASpending.gov DoD prime awards and subawards, FY2021–FY2026; NPPES Type 2 NPIs with dental and physician-group taxonomies; the CMS Doctors and Clinicians file (group size); the CMS hospital list; state dental and medical license boards (to confirm active licensure); MIRTA installation boundaries (DISDI).
 - **Military-serving secondary flag:** United Concordia TRICARE Dental Program network directory and TRICARE regional network directories. Collected only where the directory's terms of use permit automated access; otherwise a manual random sample of 500.
 - **Domain discovery:** SAM.gov URLs are used as given. Healthcare domains are confirmed only when the homepage shows the same practice name plus the same street address or phone number. A random 300 matches are checked by hand to estimate precision.
-- **Posture measurement:** public DNS queries, robots.txt plus one homepage request per candidate domain (the same request used for domain confirmation supplies indicators 5, 6 and 8), Censys data (research access), Certificate Transparency logs, and the CISA KEV catalog. There are no port scans, vulnerability checks, path enumeration or login attempts. Domain confirmation and all posture measurement for all strata run in one interleaved window of no more than 14 days, ending at T0.
+- **Posture measurement:** public DNS queries, robots.txt plus one homepage request per candidate domain (the same request used for domain confirmation supplies indicators 5, 6 and 8 and the header part of indicator 7), Shodan InternetDB (free for non-commercial use, refreshed weekly by Shodan), Certificate Transparency logs, endoflife.date, and the CISA KEV catalog. There are no port scans, vulnerability checks, path enumeration or login attempts. Domain confirmation and all posture measurement for all strata run in one interleaved window of no more than 14 days, ending at T0.
 - **Breach outcomes:** the HHS OCR breach portal and the California AG data breach list, including notice letters. The retrospective pull runs from 1 January 2021 to the freeze date. Prospective pulls run monthly for 12 months after T0.
 
 **Sample size.** Targets: 5,000 small defense; 1,000 large defense; 5,000 small dental; 5,000 small medical; 1,000 large healthcare; 5,000 other small. All targets apply after domain confirmation. If a stratum's frame is smaller than its target, the whole frame is used.
@@ -76,14 +76,14 @@ Template: OSF Preregistration. Frozen copy of the registered text; the OSF regis
 4. DMARC policy `p=none`.
 5. No working HTTPS on the primary site.
 6. Certificate on the primary site invalid, expired or hostname-mismatched.
-7. TLS 1.0 or 1.1 accepted on an organization-attributed host.
+7. End-of-life software: an organization-attributed host tagged by InternetDB as an end-of-life product or operating system, or a Server or X-Powered-By version on the primary site past its end-of-life date (endoflife.date) as of T0.
 8. No Strict-Transport-Security header on the primary site.
-9. RDP exposed on an organization-attributed IP.
-10. SMB, Telnet, or a database service (MySQL, MSSQL, PostgreSQL, MongoDB, Redis, Elasticsearch) exposed on an organization-attributed IP.
-11. A remote-access or VPN portal (Fortinet, Ivanti/Pulse, Citrix, SonicWall, Palo Alto GlobalProtect) exposed whose product and version also appear in the CISA KEV catalog.
-12. Any exposed product and version on an organization-attributed IP listed in the CISA KEV catalog as of T0.
+9. RDP exposed on an organization-attributed IP (InternetDB open ports).
+10. SMB, Telnet, or a database service (MySQL, MSSQL, PostgreSQL, MongoDB, Redis, Elasticsearch) exposed on an organization-attributed IP (InternetDB open ports).
+11. A remote-access or VPN portal (Fortinet, Ivanti/Pulse, Citrix, SonicWall, Palo Alto GlobalProtect) exposed on a host whose InternetDB CVE list includes a CVE in the CISA KEV catalog.
+12. Any CVE in InternetDB's list for an organization-attributed IP that appears in the CISA KEV catalog as of T0.
 
-**IP attribution.** An IP counts only if it comes from the organization's A or MX records or from CT-log subdomains. It is excluded if it lies in published CDN or major-cloud ranges, or if more than 20 unrelated domains resolve to it.
+**IP attribution.** An IP counts only if it comes from the organization's A or MX records or from CT-log subdomains. It is excluded if InternetDB tags it as CDN or cloud, or lists more than 20 unrelated hostnames on it.
 
 **Other measured variables:**
 
@@ -96,7 +96,7 @@ Template: OSF Preregistration. Frozen copy of the registered text; the OSF regis
 **Indices.**
 
 - **PWI** = (number of indicators scored 1) ÷ (number of indicators observed), computed only when at least 9 of 12 are observed. Weights are equal.
-- **Historical PWI** (for H2) uses indicators 5–12 from the Censys snapshot closest to, and within 180 days before, the index date, computed only when at least 6 of 8 are observed.
+- **Historical PWI** (for H2) uses the web indicators 5–8, reconstructed from the latest homepage capture within 180 days before the index date in the Internet Archive Wayback Machine (Common Crawl when Wayback has none): HTTPS use, HSTS, and Server/X-Powered-By end-of-life status from the archived response, and certificate validity on the index date from CT logs. Computed only when at least 3 of 4 are observed. Historical DNS and exposure data are not freely available, so indicators 1–4 and 9–12 are not part of H2.
 - **Subscores:** email (1–4), web (5–8), exposure (9–12).
 
 ## Analysis plan
@@ -118,7 +118,7 @@ Template: OSF Preregistration. Frozen copy of the registered text; the OSF regis
 
 **Data exclusion.** Excluded: organizations without a confirmed domain; parked or for-sale domains; platform subpages; government entities; duplicates (one kept per domain). Breaches not in scope (theft, loss, paper, unauthorized internal access) are excluded from H2 and H2-P. Every exclusion is counted and reported by stratum.
 
-**Missing data.** There is no imputation. PWI requires at least 9 of 12 indicators observed, and historical PWI at least 6 of 8. Cases without a qualifying historical snapshot are dropped from H2 and counted. Missing domain age is set to the median with a missing-indicator covariate; states with fewer than 30 organizations in a model are pooled into census regions; design columns that are constant or collinear are dropped. Near-base top-up practices are excluded from H1 and included in H3. Organizations with no attributable IP score 0 on exposure indicators, are flagged, and are removed in a robustness check.
+**Missing data.** There is no imputation. PWI requires at least 9 of 12 indicators observed, and historical PWI at least 3 of 4. Cases without a qualifying historical snapshot are dropped from H2 and counted. Missing domain age is set to the median with a missing-indicator covariate; states with fewer than 30 organizations in a model are pooled into census regions; design columns that are constant or collinear are dropped. Near-base top-up practices are excluded from H1 and included in H3. Organizations with no attributable IP score 0 on exposure indicators, are flagged, and are removed in a robustness check.
 
 **Robustness checks (pre-specified, not confirmatory):** drop each indicator subscore in turn; exclude organizations with no attributable IP; military radius of 5 and 25 miles; defense size defined by contracting officers' size determinations on DoD prime awards alone; large healthcare limited to hospital systems; H2 limited to linkages confirmed by an independent second reviewer.
 
