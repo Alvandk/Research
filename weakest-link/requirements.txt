@@ -1,0 +1,13 @@
+pandas>=2.2
+numpy>=1.26
+scipy>=1.12
+statsmodels>=0.14
+patsy>=0.5
+matplotlib>=3.8
+pyyaml>=6
+requests>=2.31
+dnspython>=2.6
+tldextract>=5
+shapely>=2.0
+pyproj>=3.6
+pypdf>=4
