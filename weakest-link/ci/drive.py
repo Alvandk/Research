@@ -98,15 +98,15 @@ def osf_approved():
         return False
 
 
-# Steps that use different services and may run at the same time
-PARALLEL = {"usaspending", "fetch_sam", "fetch_nppes", "fetch_cms", "fetch_mirta",
-            "dns", "rdap", "ct", "kev", "breaches_hhs", "breaches_ca"}
+MAX_PARALLEL = 3   # independent steps run side by side; dependencies keep the order
+# CPU- and memory-heavy steps run one at a time
+HEAVY = {"sam_frames", "health_frame", "military", "draw", "score", "dataset", "analyze", "paper"}
 
 
-def ready_steps(notes, held, state):
+def ready_steps(notes, held, state, running=()):
     out = []
     for name, cmd, needs, env, gate in STEPS:
-        if done(name):
+        if done(name) or name in running:
             continue
         if fails(name) >= 3:
             held.add(name)
@@ -160,42 +160,44 @@ def main():
     a = ap.parse_args()
     ST.mkdir(parents=True, exist_ok=True)
     end = time.monotonic() + a.minutes * 60
-    state, held = {}, set()
+    state, held, running, tried = {}, set(), {}, set()
+    notes = []
     while True:
         notes = []
-        ready = ready_steps(notes, held, state)
-        if not ready:
-            print("\n".join(notes))
-            break
-        batch = [r for r in ready if r[0] in PARALLEL][:4] if ready[0][0] in PARALLEL else ready[:1]
-        left = end - time.monotonic()
-        if left < 60:
-            print(f"[stop] time budget used; next: {', '.join(n for n, _ in batch)}")
-            return
-        if any(n in WINDOW for n, _ in batch) and not (ST / "window_start").exists():
-            (ST / "window_start").write_text(dt.date.today().isoformat() + "\n")
-        procs = {}
-        for name, cmd in batch:
+        ready = [r for r in ready_steps(notes, held, state, running) if r[0] not in tried]
+        heavy_busy = any(n in HEAVY for n in running)
+        for name, cmd in ready:
+            if len(running) >= MAX_PARALLEL:
+                break
+            if name in HEAVY and heavy_busy:
+                continue
+            left = end - time.monotonic()
+            if left < 60:
+                break
+            if name in WINDOW and not (ST / "window_start").exists():
+                (ST / "window_start").write_text(dt.date.today().isoformat() + "\n")
             print(f"[run ] {name} (budget left {left / 60:.0f} min)", flush=True)
-            procs[name] = (subprocess.Popen(cmd), time.monotonic())
-        failed = False
-        while procs:
-            for name in list(procs):
-                proc, t = procs[name]
-                rc = proc.poll()
-                if rc is not None:
-                    del procs[name]
-                    failed |= not finish(name, rc, time.monotonic() - t, held)
-            if procs and time.monotonic() > end:
-                for name, (proc, t) in procs.items():
-                    proc.kill()
-                    proc.wait()
-                    log(name, "budget", time.monotonic() - t)
-                    print(f"[stop] {name} paused by the time budget; it resumes next run")
-                return
-            time.sleep(2)
-        if failed and not held:
+            running[name] = (subprocess.Popen(cmd), time.monotonic())
+            heavy_busy = heavy_busy or name in HEAVY
+        if not running:
+            break
+        time.sleep(2)
+        for name in list(running):
+            proc, t = running[name]
+            rc = proc.poll()
+            if rc is not None:
+                del running[name]
+                if not finish(name, rc, time.monotonic() - t, held):
+                    tried.add(name)      # retried on the next run
+        if running and time.monotonic() > end:
+            for name, (proc, t) in running.items():
+                proc.kill()
+                proc.wait()
+                log(name, "budget", time.monotonic() - t)
+                print(f"[stop] {name} paused by the time budget; it resumes next run")
             return
+    if notes:
+        print("\n".join(notes))
     if (ST / "window_start").exists() and (ST / "t0.done").exists():
         start = dt.date.fromisoformat((ST / "window_start").read_text().strip())
         t0 = dt.date.fromisoformat((ST / "t0.done").read_text()[:10])
@@ -203,6 +205,8 @@ def main():
     if held:
         print(f"[held] {', '.join(sorted(held))} failed 3 times; see the run log. Rerun with retry=<step> once fixed.")
         sys.exit(1)
+    if tried:
+        print(f"[retry] {', '.join(sorted(tried))} failed this run; retried next run")
     if all(done(n) for n, *_ in STEPS):
         print("all steps complete: results are in publish/results")
 
