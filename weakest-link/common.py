@@ -53,19 +53,21 @@ _SUFFIXES = r"\b(inc|incorporated|llc|l\.l\.c|ltd|limited|corp|corporation|co|co
 
 
 def norm_name(name: str) -> str:
-    s = (name or "").lower().replace("&", " and ")
+    s = (name if isinstance(name, str) else "").lower().replace("&", " and ")
     s = re.sub(r"[^a-z0-9 ]+", " ", s)
     s = re.sub(_SUFFIXES, " ", s)
     return re.sub(r"\s+", " ", s).strip()
 
 
 def norm_phone(p: str) -> str:
-    d = re.sub(r"\D", "", p or "")
+    d = re.sub(r"\D", "", p if isinstance(p, str) else "")
     return d[-10:] if len(d) >= 10 else ""
 
 
 def registrable_domain(url_or_host: str) -> str:
     """eTLD+1 using the public suffix list via tldextract when available."""
+    if not isinstance(url_or_host, str):
+        return ""
     host = re.sub(r"^[a-z]+://", "", (url_or_host or "").strip().lower()).split("/")[0].split(":")[0]
     host = host.removeprefix("www.")
     if not host or "." not in host:
