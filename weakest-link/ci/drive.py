@@ -6,7 +6,7 @@ registration (osf.io/8wx7b) is approved and public, so no posture value is colle
 A step that fails three times is held, and later steps that need it wait, until someone looks.
 
 Usage  python3 -m ci.drive --minutes 320
-Env    WL_DATA, WL_PSEUDO_KEY, SAM_API_KEY (only the SAM download needs it)
+Env    WL_DATA, WL_PSEUDO_KEY
 """
 import argparse
 import csv
@@ -26,7 +26,7 @@ WINDOW_DAYS = 14
 # (name, command, steps it needs, environment it needs, gate)
 STEPS = [
     ("usaspending",  PY + ["collect.frames_defense", "usaspending"], [], [], None),
-    ("fetch_sam",    PY + ["ci.fetch_inputs", "sam"], [], ["SAM_API_KEY"], None),
+    ("fetch_sam",    PY + ["ci.fetch_inputs", "sam"], [], [], None),
     ("sam_frames",   PY + ["collect.frames_defense", "sam", str(IN / "sam_public_monthly.zip")], ["usaspending", "fetch_sam"], [], None),
     ("fetch_nppes",  PY + ["ci.fetch_inputs", "nppes"], [], [], None),
     ("fetch_cms",    PY + ["ci.fetch_inputs", "cms"], [], [], None),

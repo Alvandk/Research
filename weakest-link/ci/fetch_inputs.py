@@ -1,7 +1,6 @@
 """Download the public frame inputs into $WL_DATA/inputs.
 
-  sam      SAM.gov Entity Management public monthly V2 extract (needs SAM_API_KEY; a public key allows
-           about 10 requests a day, so at most a handful are spent here)
+  sam      SAM.gov Entity Management public monthly V2 extract (public Data Services download, no key)
   nppes    NPPES full replacement monthly file (zip, read in place by collect.frames_health)
   cms      CMS Doctors and Clinicians national file and CMS Hospital General Information
   mirta    MIRTA DoD Sites - Boundary polygons (DISDI, ArcGIS feature service listed on data.gov) as GeoJSON
@@ -10,7 +9,6 @@ Usage  python3 -m ci.fetch_inputs sam|nppes|cms|mirta
 """
 import datetime as dt
 import json
-import os
 import re
 import sys
 
@@ -18,7 +16,8 @@ from common import DATA, session
 
 IN = DATA / "inputs"
 IN.mkdir(parents=True, exist_ok=True)
-SAM_API = "https://api.sam.gov/data-services/v1/extracts"
+SAM_LIST = "https://sam.gov/api/prod/fileextractservices/v1/api/listfiles"
+SAM_DL = "https://sam.gov/api/prod/fileextractservices/v1/api/download"
 NPPES_PAGE = "https://download.cms.gov/nppes/NPI_Files.html"
 CMS_META = "https://data.cms.gov/provider-data/api/1/metastore/schemas/dataset/items/{}"
 MIRTA = "https://services7.arcgis.com/n1YM8pTrFmm7L4hs/ArcGIS/rest/services/mirta/FeatureServer/1/query"
@@ -39,35 +38,22 @@ def _is_zip(path):
 
 
 def sam():
-    key = os.environ.get("SAM_API_KEY")
-    if not key:
-        sys.exit("SAM_API_KEY is not set")
+    """Latest public monthly V2 extract (UTF-8) from the SAM.gov Data Services file list; no key needed."""
     out = IN / "sam_public_monthly.zip"
     if out.exists() and _is_zip(out):
         return
     s = session()
-    today = dt.date.today()
-    first_sundays = []
-    for back in range(3):
-        y, m = (today.year, today.month - back) if today.month - back > 0 else (today.year - 1, today.month - back + 12)
-        d = dt.date(y, m, 1)
-        d += dt.timedelta(days=(6 - d.weekday()) % 7)
-        if d <= today:
-            first_sundays.append(d)
-    tries = [{"fileType": "ENTITY", "sensitivity": "PUBLIC", "frequency": "MONTHLY", "charset": "UTF8"}]
-    tries += [{"fileName": f"SAM_PUBLIC_MONTHLY_V2_{d:%Y%m%d}.ZIP"} for d in first_sundays]
-    for params in tries:
-        r = s.get(SAM_API, params={"api_key": key, **params}, stream=True, timeout=600, allow_redirects=True)
-        ctype = r.headers.get("content-type", "")
-        if r.status_code == 200 and ("zip" in ctype or "octet-stream" in ctype):
-            _stream(r, out)
-            if _is_zip(out):
-                print(f"SAM extract via {params}", file=sys.stderr)
-                return
-            out.unlink()
-        else:
-            print(f"SAM {params}: HTTP {r.status_code} {ctype} {r.text[:300]!r}", file=sys.stderr)
-    sys.exit("No SAM public monthly extract could be downloaded")
+    lst = s.get(SAM_LIST, params={"domain": "Entity Registration/Public V2", "privacy": "Public"}, timeout=120).json()
+    names = sorted(o["displayKey"] for o in lst["_embedded"]["customS3ObjectSummaryList"]
+                   if re.fullmatch(r"SAM_PUBLIC_UTF-8_MONTHLY_V2_\d{8}\.ZIP", o["displayKey"]))
+    if not names:
+        sys.exit("No SAM public monthly V2 extract listed")
+    url = f"{SAM_DL}/Entity%20Registration/Public%20V2/{names[-1]}"
+    _stream(s.get(url, params={"privacy": "Public"}, stream=True, timeout=3600), out)
+    if not _is_zip(out):
+        out.unlink()
+        sys.exit("SAM download was not a zip file")
+    (IN / "sam_source.txt").write_text(names[-1] + "\n")
 
 
 def nppes():

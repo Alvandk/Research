@@ -54,7 +54,7 @@ export WL_DATA=/secure/path/wl_data WL_PSEUDO_KEY=<long random secret>
 ./run.sh prospective T0_DATE                    # 12 months after T0
 ```
 
-Unattended alternative to the `frames`, `window` and `breaches` stages: `python -m ci.drive --minutes 320`, repeated until it reports the collection complete (`SAM_API_KEY` set for the SAM.gov download). The inputs are fetched by `ci/fetch_inputs.py`.
+Unattended alternative to the `frames`, `window` and `breaches` stages: `python -m ci.drive --minutes 320`, repeated until it reports the collection complete. The inputs are fetched by `ci/fetch_inputs.py`.
 
 If outbound port 53 is blocked, set `posture.dns_backend: doh` in `config/study.yaml`. The DNS step stops if canary records do not resolve, and the history step stops if archived headers are not readable.
 

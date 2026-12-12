@@ -2,8 +2,7 @@
 
 Inputs
   * SAM.gov Entity Management Public V2 monthly extract (pipe-delimited, layout v1.5).
-    Download with a free SAM.gov API key:
-      https://api.sam.gov/data-services/v1/extracts?api_key=KEY&fileName=SAM_PUBLIC_MONTHLY_V2_YYYYMMDD.ZIP
+    Public download from SAM.gov Data Services (Entity Registration / Public V2); ci/fetch_inputs.py sam
   * USASpending.gov DoD contract obligations to each recipient, FY2021-FY2026, as prime contractor
     (split by the contracting officers' small-business determination) and as subcontractor, pulled per
     fiscal year from the public recipient-aggregation API. Each fiscal year is saved on its own so an
@@ -115,7 +114,11 @@ def pull_usaspending():
 
 
 def _iter_sam(zip_path):
-    with zipfile.ZipFile(zip_path) as z:
+    z = zipfile.ZipFile(zip_path)
+    inner = [n for n in z.namelist() if n.lower().endswith(".zip")]
+    if inner:   # Data Services packages the extract as a zip inside a zip
+        z = zipfile.ZipFile(io.BytesIO(z.read(inner[0])))
+    with z:
         name = next(n for n in z.namelist() if n.lower().endswith((".dat", ".txt", ".csv")))
         with z.open(name) as fh:
             for line in io.TextIOWrapper(fh, encoding="utf-8", errors="replace"):
