@@ -1,6 +1,6 @@
 # The Weakest Link — OSF Pre-registration
 
-Template: OSF Preregistration. Frozen copy of the registered text; the OSF registration DOI is added here once issued.
+Template: OSF Preregistration. Frozen copy of the registered text. Registration: https://osf.io/8wx7b (DOI 10.17605/OSF.IO/8WX7B), submitted 2026-12-11.
 
 ## Study information
 
