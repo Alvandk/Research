@@ -137,6 +137,9 @@ def main(agg_dir, tex_dir):
         m += macro("HTwoPP", pfmt(p["p_one_sided"]))
     rep = CFG.get("reporting") or {}
     prec, doi = rep.get("domain_precision"), rep.get("osf_doi")
+    pf = DATA / "analysis" / "domain_precision.txt"
+    if prec is None and pf.exists():
+        prec = float(pf.read_text())
     kp = DATA / "link" / "kappa.csv"
     if FINAL:
         missing = [n for n, ok in (("reporting.domain_precision", prec is not None), ("reporting.osf_doi", bool(doi)),

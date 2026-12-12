@@ -1,9 +1,10 @@
-"""Unattended collection driver: runs the next pending pipeline steps until a time budget runs out.
+"""Unattended driver: runs the next pending pipeline steps until a time budget runs out.
 
 Each step leaves a marker in $WL_DATA/.state when it finishes. Long steps append their output as they go,
 so a step cut off by the budget resumes on the next run. Steps after the frames wait until the OSF
 registration (osf.io/8wx7b) is approved and public, so no posture value is collected before it.
-A step that fails three times is held, and later steps that need it wait, until someone looks.
+Steps that need people (breach linkage review, domain check, notice coding) wait for the completed
+files in $WL_DATA/review/. A step that fails three times is held, and later steps that need it wait.
 
 Usage  python3 -m ci.drive --minutes 320
 Env    WL_DATA, WL_PSEUDO_KEY
@@ -19,7 +20,7 @@ import time
 from common import DATA, session
 
 PY = [sys.executable, "-m"]
-FR, IN, ST = DATA / "frames", DATA / "inputs", DATA / ".state"
+FR, IN, ST, REV = DATA / "frames", DATA / "inputs", DATA / ".state", DATA / "review"
 OSF_REG = "8wx7b"
 WINDOW_DAYS = 14
 
@@ -51,11 +52,25 @@ STEPS = [
     # Breach lists (pulled after the window, as in run.sh)
     ("breaches_hhs", PY + ["collect.breaches", "hhs"], ["t0"], [], None),
     ("breaches_ca",  PY + ["collect.breaches", "ca", "--since", "2015-01-01"], ["t0"], [], None),
+    # Human review hand-offs: sheets go out through publish/, completed files come back in review/
+    ("link_sheet",   ["bash", "run.sh", "link"], ["breaches_hhs", "breaches_ca"], [], None),
+    ("review_sheets", PY + ["ci.review", "sheets"], ["link_sheet"], [], None),
+    ("precision",    PY + ["ci.review", "precision"], ["review_sheets", "file:domain_check_done.csv"], [], None),
+    ("cases",        ["sh", "-c", f'cp {REV}/review_r1.csv {REV}/review_r2.csv {DATA}/link/ && '
+                                  f'bash run.sh cases "$(cut -c1-10 {ST}/breaches_hhs.done)"'],
+                     ["review_sheets", "file:review_r1.csv", "file:review_r2.csv"], [], None),
+    ("analyze",      ["bash", "run.sh", "analyze"], ["cases"], [], None),
+    ("coding_sheets", PY + ["ci.review", "coding"], ["analyze"], [], None),
+    ("kappa",        PY + ["ci.review", "kappa"], ["coding_sheets", "file:coding_c1_done.csv", "file:coding_c2_done.csv"], [], None),
+    ("paper",        ["bash", "run.sh", "paper"], ["analyze", "precision", "kappa"], [], None),
+    ("results",      PY + ["ci.review", "results"], ["paper"], [], None),
 ]
 WINDOW = {n for n, *_, g in STEPS if g == "osf"}
 
 
 def done(name):
+    if name.startswith("file:"):
+        return (REV / name[5:]).exists()
     return (ST / f"{name}.done").exists()
 
 
@@ -99,6 +114,9 @@ def main():
                     held.append(name)
                 continue
             if not all(done(n) for n in needs):
+                files = [n[5:] for n in needs if n.startswith("file:") and not done(n)]
+                if files and all(done(n) for n in needs if not n.startswith("file:")):
+                    notes.append(f"[wait] {name}: needs review/{', review/'.join(files)}")
                 continue
             missing = [e for e in env if not os.environ.get(e)]
             if missing:
@@ -152,7 +170,7 @@ def main():
         print(f"[held] {', '.join(sorted(set(held)))} failed 3 times; see the run log. Delete $WL_DATA/.state/<step>.fails to retry.")
         sys.exit(1)
     if all(done(n) for n, *_ in STEPS):
-        print("collection complete: next is the breach linkage review (./run.sh link)")
+        print("all steps complete: results are in publish/results")
 
 
 if __name__ == "__main__":
