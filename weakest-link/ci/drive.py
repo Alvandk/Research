@@ -195,6 +195,7 @@ def main():
                 proc.wait()
                 log(name, "budget", time.monotonic() - t)
                 print(f"[stop] {name} paused by the time budget; it resumes next run")
+            (ST / "status").write_text("work\n")
             return
     if notes:
         print("\n".join(notes))
@@ -202,6 +203,16 @@ def main():
         start = dt.date.fromisoformat((ST / "window_start").read_text().strip())
         t0 = dt.date.fromisoformat((ST / "t0.done").read_text()[:10])
         print(f"collection window: {start} to {t0} ({(t0 - start).days} days; registered limit {WINDOW_DAYS})")
+    # status tells the workflow whether to start the next run straight away
+    if all(done(n) for n, *_ in STEPS):
+        status = "complete"
+    elif tried or ready_steps([], set(), state):
+        status = "work"
+    elif held:
+        status = "held"
+    else:
+        status = "waiting"
+    (ST / "status").write_text(status + "\n")
     if held:
         print(f"[held] {', '.join(sorted(held))} failed 3 times; see the run log. Rerun with retry=<step> once fixed.")
         sys.exit(1)
