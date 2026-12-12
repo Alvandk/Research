@@ -133,7 +133,7 @@ Template: OSF Preregistration. Frozen copy of the registered text; the OSF regis
 
 ## Other
 
-**Competing interests.** The author is founder, CEO, CFO and Secretary of INTSIGNA (dba intSignal), a managed IT, security and telecom services company that serves small businesses, and founder of CMurk, a 501(c)(3) nonprofit that provides cybersecurity recovery, forensics and compliance help to under-resourced small businesses. The research is conducted under CMurk. No study data, organization list or organization-level finding will be shared with intSignal or used for commercial purposes.
+**Competing interests.** The author is founder, CEO, CFO and Secretary of INTSIGNA (dba intSignal), a managed IT, cybersecurity, cloud and telecommunications services company, and founder of CMurk, a 501(c)(3) nonprofit that provides cybersecurity recovery, forensics and compliance help to under-resourced small businesses. The research is conducted under CMurk. No study data, organization list or organization-level finding will be shared with intSignal or used for commercial purposes.
 
 **Ethics.** The units of analysis are organizations, and every input is a public record or a passive observation equivalent to ordinary website and email traffic. The author judges this to be non-human-subjects research; CMurk has no IRB. Individual names carried by solo practices are pseudonymized at ingestion. Results are published only as aggregates with every cell at n ≥ 10, and no organization, domain or IP address is named. Aggregate findings on exposed known-exploited vulnerabilities will be shared with CISA before publication.
 
