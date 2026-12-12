@@ -98,76 +98,110 @@ def osf_approved():
         return False
 
 
+# Steps that use different services and may run at the same time
+PARALLEL = {"usaspending", "fetch_sam", "fetch_nppes", "fetch_cms", "fetch_mirta",
+            "dns", "rdap", "ct", "kev", "breaches_hhs", "breaches_ca"}
+
+
+def ready_steps(notes, held, state):
+    out = []
+    for name, cmd, needs, env, gate in STEPS:
+        if done(name):
+            continue
+        if fails(name) >= 3:
+            held.add(name)
+            continue
+        if not all(done(n) for n in needs):
+            files = [n[5:] for n in needs if n.startswith("file:") and not done(n)]
+            if files and all(done(n) for n in needs if not n.startswith("file:")):
+                notes.append(f"[wait] {name}: needs review/{', review/'.join(files)}")
+            continue
+        missing = [e for e in env if not os.environ.get(e)]
+        if missing:
+            notes.append(f"[skip] {name}: {', '.join(missing)} not set")
+            continue
+        if gate == "osf":
+            if state.get("osf") is None:
+                state["osf"] = osf_approved()
+            if not state["osf"]:
+                notes.append(f"[wait] {name}: OSF registration {OSF_REG} is not approved and public yet")
+                continue
+        out.append((name, cmd))
+    return out
+
+
+def finish(name, rc, seconds, held):
+    if rc == 0:
+        (ST / f"{name}.done").write_text(dt.datetime.now(dt.UTC).isoformat() + "\n")
+        (ST / f"{name}.fails").unlink(missing_ok=True)
+        log(name, "done", seconds)
+        print(f"[done] {name}", flush=True)
+        return True
+    (ST / f"{name}.fails").write_text(str(fails(name) + 1))
+    log(name, f"failed rc={rc}", seconds)
+    print(f"[fail] {name} rc={rc} (attempt {fails(name)} of 3)", flush=True)
+    if fails(name) >= 3:
+        held.add(name)
+    return False
+
+
+# Downloads that a restore from the slim backup leaves out: fetch again if a later step still needs them
+REFETCH = {"fetch_sam": (IN / "sam_public_monthly.zip", ["sam_frames"]),
+           "fetch_nppes": (IN / "nppes.zip", ["health_frame"]),
+           "fetch_cms": (IN / "dac.csv", ["health_frame"])}
+
+
 def main():
+    for step, (path, users) in REFETCH.items():
+        if done(step) and not path.exists() and not all(done(u) for u in users):
+            (ST / f"{step}.done").unlink()
     ap = argparse.ArgumentParser()
     ap.add_argument("--minutes", type=float, default=320)
     a = ap.parse_args()
     ST.mkdir(parents=True, exist_ok=True)
     end = time.monotonic() + a.minutes * 60
-    approved = None
-    held = []
+    state, held = {}, set()
     while True:
-        ready, notes = [], []
-        for name, cmd, needs, env, gate in STEPS:
-            if done(name) or fails(name) >= 3:
-                if fails(name) >= 3 and not done(name):
-                    held.append(name)
-                continue
-            if not all(done(n) for n in needs):
-                files = [n[5:] for n in needs if n.startswith("file:") and not done(n)]
-                if files and all(done(n) for n in needs if not n.startswith("file:")):
-                    notes.append(f"[wait] {name}: needs review/{', review/'.join(files)}")
-                continue
-            missing = [e for e in env if not os.environ.get(e)]
-            if missing:
-                notes.append(f"[skip] {name}: {', '.join(missing)} not set")
-                continue
-            if gate == "osf":
-                approved = osf_approved() if approved is None else approved
-                if not approved:
-                    notes.append(f"[wait] {name}: OSF registration {OSF_REG} is not approved and public yet")
-                    continue
-            ready.append((name, cmd))
-            break
+        notes = []
+        ready = ready_steps(notes, held, state)
         if not ready:
             print("\n".join(notes))
             break
-        name, cmd = ready[0]
+        batch = [r for r in ready if r[0] in PARALLEL][:4] if ready[0][0] in PARALLEL else ready[:1]
         left = end - time.monotonic()
         if left < 60:
-            print(f"[stop] time budget used; next step is {name}")
+            print(f"[stop] time budget used; next: {', '.join(n for n, _ in batch)}")
             return
-        if name in WINDOW and not (ST / "window_start").exists():
+        if any(n in WINDOW for n, _ in batch) and not (ST / "window_start").exists():
             (ST / "window_start").write_text(dt.date.today().isoformat() + "\n")
-        print(f"[run ] {name} (budget left {left / 60:.0f} min)", flush=True)
-        t = time.monotonic()
-        try:
-            rc = subprocess.run(cmd, timeout=left).returncode
-        except subprocess.TimeoutExpired:
-            log(name, "budget", time.monotonic() - t)
-            print(f"[stop] {name} paused by the time budget; it resumes next run")
-            return
-        if rc == 0:
-            (ST / f"{name}.done").write_text(dt.datetime.now(dt.UTC).isoformat() + "\n")
-            (ST / f"{name}.fails").unlink(missing_ok=True)
-            log(name, "done", time.monotonic() - t)
-            print(f"[done] {name}")
-        else:
-            (ST / f"{name}.fails").write_text(str(fails(name) + 1))
-            log(name, f"failed rc={rc}", time.monotonic() - t)
-            print(f"[fail] {name} rc={rc} (attempt {fails(name)} of 3)")
-            if fails(name) >= 3:
-                held.append(name)
-            else:
+        procs = {}
+        for name, cmd in batch:
+            print(f"[run ] {name} (budget left {left / 60:.0f} min)", flush=True)
+            procs[name] = (subprocess.Popen(cmd), time.monotonic())
+        failed = False
+        while procs:
+            for name in list(procs):
+                proc, t = procs[name]
+                rc = proc.poll()
+                if rc is not None:
+                    del procs[name]
+                    failed |= not finish(name, rc, time.monotonic() - t, held)
+            if procs and time.monotonic() > end:
+                for name, (proc, t) in procs.items():
+                    proc.kill()
+                    proc.wait()
+                    log(name, "budget", time.monotonic() - t)
+                    print(f"[stop] {name} paused by the time budget; it resumes next run")
                 return
-    if (ST / "window_start").exists():
+            time.sleep(2)
+        if failed and not held:
+            return
+    if (ST / "window_start").exists() and (ST / "t0.done").exists():
         start = dt.date.fromisoformat((ST / "window_start").read_text().strip())
-        last = (ST / "t0.done")
-        if last.exists():
-            days = (dt.date.fromisoformat(last.read_text()[:10]) - start).days
-            print(f"collection window: {start} to {last.read_text()[:10]} ({days} days; registered limit {WINDOW_DAYS})")
+        t0 = dt.date.fromisoformat((ST / "t0.done").read_text()[:10])
+        print(f"collection window: {start} to {t0} ({(t0 - start).days} days; registered limit {WINDOW_DAYS})")
     if held:
-        print(f"[held] {', '.join(sorted(set(held)))} failed 3 times; see the run log. Delete $WL_DATA/.state/<step>.fails to retry.")
+        print(f"[held] {', '.join(sorted(held))} failed 3 times; see the run log. Rerun with retry=<step> once fixed.")
         sys.exit(1)
     if all(done(n) for n, *_ in STEPS):
         print("all steps complete: results are in publish/results")

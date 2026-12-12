@@ -27,7 +27,7 @@ from common import DATA, Appender, RateLimiter, norm_name, registrable_domain, r
 PARKED = re.compile(r"(domain (is )?for sale|buy this domain|parked free|godaddy\.com/park|sedoparking|hugedomains|dan\.com)", re.I)
 PLATFORM = ("facebook.com", "yelp.com", "healthgrades.com", "zocdoc.com", "linkedin.com", "google.com",
             "wixsite.com", "squarespace.com", "business.site", "vitals.com", "webmd.com", "opencare.com")
-LIMIT = RateLimiter(20)
+LIMIT = RateLimiter(50)
 TLDS = ("com", "net", "org", "us", "dental", "health")
 
 
