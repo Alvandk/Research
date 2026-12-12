@@ -1,7 +1,7 @@
 """Build the dental, medical and large-healthcare frames.
 
 Inputs (all public downloads)
-  * NPPES full replacement monthly file (npidata_pfile_*.csv inside NPPES_Data_Dissemination_<Month>_<Year>.zip)
+  * NPPES full replacement monthly file: the zip itself or the npidata_pfile_*.csv inside it
     https://download.cms.gov/nppes/NPI_Files.html
   * CMS Doctors and Clinicians national downloadable file (DAC_NationalDownloadableFile.csv)
     https://data.cms.gov/provider-data/dataset/mj5m-pzi6
@@ -47,10 +47,20 @@ def _primary_taxonomy(df):
     return out
 
 
+def _open_nppes(path):
+    if str(path).lower().endswith(".zip"):
+        import re
+        import zipfile
+        z = zipfile.ZipFile(path)
+        name = next(n for n in z.namelist() if re.search(r"npidata_pfile_[\d-]+\.csv$", n))
+        return z.open(name)
+    return open(path, "rb")
+
+
 def load_nppes(path):
     cols = list(NP.values()) + TAX + PRIM
     parts = []
-    for chunk in pd.read_csv(path, usecols=cols, dtype=str, chunksize=500_000):
+    for chunk in pd.read_csv(_open_nppes(path), usecols=cols, dtype=str, chunksize=500_000):
         chunk = chunk[(chunk[NP["etype"]] == "2") & chunk[NP["deact"]].isna()]
         chunk["taxonomy"] = _primary_taxonomy(chunk)
         keep = chunk["taxonomy"].str.startswith((T["dental_prefix"], *T["group_prefixes"], *T["physician_prefixes"]))

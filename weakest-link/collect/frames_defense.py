@@ -4,7 +4,10 @@ Inputs
   * SAM.gov Entity Management Public V2 monthly extract (pipe-delimited, layout v1.5).
     Download with a free SAM.gov API key:
       https://api.sam.gov/data-services/v1/extracts?api_key=KEY&fileName=SAM_PUBLIC_MONTHLY_V2_YYYYMMDD.ZIP
-  * USASpending.gov DoD prime awards and subawards, FY2021-FY2026 (pulled here through the public API).
+  * USASpending.gov DoD contract obligations to each recipient, FY2021-FY2026, as prime contractor
+    (split by the contracting officers' small-business determination) and as subcontractor, pulled per
+    fiscal year from the public recipient-aggregation API. Each fiscal year is saved on its own so an
+    interrupted pull resumes.
 
 Output  data/frames/defense_frame.csv  (one row per UEI)
         data/frames/other_small_frame.csv
@@ -15,7 +18,6 @@ Usage
 """
 import csv
 import io
-import json
 import sys
 import time
 import zipfile
@@ -26,7 +28,7 @@ from common import CFG, DATA, registrable_domain, session
 
 OUT = DATA / "frames"
 OUT.mkdir(parents=True, exist_ok=True)
-API = "https://api.usaspending.gov/api/v2/search/spending_by_award/"
+API = "https://api.usaspending.gov/api/v2/search/spending_by_category/recipient/"
 
 # SAM V2 public extract, 1-based column order from the published layout (v1.5, 2019-12-20)
 COL = {"uei": 1, "extract_code": 6, "purpose": 7, "legal_name": 12, "dba": 13,
@@ -34,7 +36,7 @@ COL = {"uei": 1, "extract_code": 6, "purpose": 7, "legal_name": 12, "dba": 13,
        "url": 27, "primary_naics": 33, "naics_string": 35}
 
 
-def _fiscal_windows():
+def _fiscal_years():
     start = int(CFG["periods"]["dod_awards_start"][:4]) + 1
     end = int(CFG["periods"]["dod_awards_end"][:4])
     for fy in range(start, end + 1):
@@ -42,56 +44,72 @@ def _fiscal_windows():
 
 
 def _page_all(payload, s):
-    """Keyset pagination over spending_by_award."""
     payload = dict(payload, limit=100, page=1)
     while True:
-        for attempt in range(5):
-            r = s.post(API, json=payload, timeout=120)
-            if r.status_code == 200:
-                break
-            time.sleep(5 * (attempt + 1))
+        for attempt in range(6):
+            try:
+                r = s.post(API, json=payload, timeout=300)
+                if r.status_code == 200:
+                    break
+            except Exception:
+                pass
+            time.sleep(10 * (attempt + 1))
         r.raise_for_status()
         d = r.json()
         yield from d["results"]
-        meta = d["page_metadata"]
-        if not meta.get("hasNext"):
+        if not d["page_metadata"].get("hasNext"):
             return
         payload["page"] += 1
-        payload["last_record_unique_id"] = meta.get("last_record_unique_id")
-        payload["last_record_sort_value"] = meta.get("last_record_sort_value")
         time.sleep(0.2)
+
+
+def _pull_year(s, fy, a, b):
+    dod = [{"type": "awarding", "tier": "toptier", "name": "Department of Defense"}]
+    base = {"agencies": dod, "award_type_codes": ["A", "B", "C", "D"], "time_period": [{"start_date": a, "end_date": b}]}
+    rows = []
+    for size, role in (("small_business", "prime_small"), ("other_than_small_business", "prime_other"), (None, "sub")):
+        f = dict(base)
+        payload = {"filters": f}
+        if size:
+            f["recipient_type_names"] = [size]
+        else:
+            payload["spending_level"] = "subawards"
+        for r in _page_all(payload, s):
+            rows.append({"uei": r.get("uei"), "name": r.get("name"), "amount": r.get("amount") or 0, "role": role, "fy": fy})
+    return pd.DataFrame(rows, columns=["uei", "name", "amount", "role", "fy"])
 
 
 def pull_usaspending():
     s = session()
-    dod = [{"type": "awarding", "tier": "toptier", "name": "Department of Defense"}]
-    rows = []
-    for fy, a, b in _fiscal_windows():
-        base = {"filters": {"agencies": dod, "award_type_codes": ["A", "B", "C", "D"],
-                            "time_period": [{"start_date": a, "end_date": b}]}}
-        for size in ("small_business", "other_than_small_business"):
-            p = json.loads(json.dumps(base))
-            p["filters"]["recipient_type_names"] = [size]
-            p["fields"] = ["Recipient Name", "Recipient UEI", "Award Amount"]
-            for r in _page_all(p, s):
-                rows.append({"uei": r.get("Recipient UEI"), "name": r.get("Recipient Name"),
-                             "amount": r.get("Award Amount") or 0, "role": "prime",
-                             "award_size": "small" if size == "small_business" else "other", "fy": fy})
-        p = json.loads(json.dumps(base))
-        p["subawards"] = True
-        p["fields"] = ["Sub-Awardee Name", "Sub-Recipient UEI", "Sub-Award Amount"]
-        for r in _page_all(p, s):
-            rows.append({"uei": r.get("Sub-Recipient UEI"), "name": r.get("Sub-Awardee Name"),
-                         "amount": r.get("Sub-Award Amount") or 0, "role": "sub",
-                         "award_size": "", "fy": fy})
-        print(f"FY{fy}: {len(rows)} award rows so far", file=sys.stderr)
-    df = pd.DataFrame(rows).dropna(subset=["uei"])
+    chunks = OUT / "usaspending"
+    chunks.mkdir(exist_ok=True)
+    for fy, a, b in _fiscal_years():
+        path = chunks / f"FY{fy}.csv"
+        if path.exists():
+            continue
+        df = _pull_year(s, fy, a, b)
+        df.to_csv(path.with_suffix(".tmp"), index=False)
+        path.with_suffix(".tmp").rename(path)
+        print(f"FY{fy}: {len(df)} recipient rows", file=sys.stderr, flush=True)
+    df = pd.concat([pd.read_csv(f, dtype={"uei": str}) for f in sorted(chunks.glob("FY*.csv"))])
+    df = df.dropna(subset=["uei"])
     df["uei"] = df["uei"].str.strip().str.upper()
     df.to_csv(OUT / "dod_award_rows.csv", index=False)
-    agg = df.groupby("uei").agg(name=("name", "first"), dod_obligations=("amount", "sum"),
-                                n_awards=("amount", "size"),
-                                any_prime=("role", lambda x: (x == "prime").any()),
-                                award_small_share=("award_size", lambda x: (x == "small").mean() if (x != "").any() else float("nan")))
+    pos = df.assign(amount=df["amount"].clip(lower=0))
+    by_role = pos.pivot_table(index="uei", columns="role", values="amount", aggfunc="sum", fill_value=0)
+    for c in ("prime_small", "prime_other", "sub"):
+        if c not in by_role:
+            by_role[c] = 0.0
+    prime = by_role["prime_small"] + by_role["prime_other"]
+    agg = pd.DataFrame({
+        "name": df.groupby("uei")["name"].first(),
+        "dod_obligations": df.groupby("uei")["amount"].sum(),
+        "n_years": df.groupby("uei")["fy"].nunique(),
+        "any_prime": prime > 0,
+        # Share of the recipient's DoD prime obligations awarded under a small-business determination
+        "award_small_share": (by_role["prime_small"] / prime).where(prime > 0),
+    })
+    agg.index.name = "uei"
     agg.to_csv(OUT / "dod_recipients.csv")
     print(f"{len(agg)} distinct DoD recipients", file=sys.stderr)
 

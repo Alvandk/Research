@@ -77,3 +77,60 @@ def registrable_domain(url_or_host: str) -> str:
     except ImportError:
         parts = host.split(".")
         return ".".join(parts[-2:])
+
+
+class Appender:
+    """Append rows to a CSV as each one finishes (thread-safe), so a long step resumes where it stopped.
+
+    `done` holds the key values already on disk. A line cut off by an interrupted run is dropped on open.
+    """
+
+    def __init__(self, path, columns, key):
+        import csv
+        self.path, self.columns, self.key = Path(path), list(columns), key
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.lock = threading.Lock()
+        self.done = set()
+        if self.path.exists() and self.path.stat().st_size:
+            raw = self.path.read_bytes()
+            if not raw.endswith(b"\n"):
+                self.path.write_bytes(raw[: raw.rfind(b"\n") + 1])
+            with self.path.open(newline="") as fh:
+                self.done = {r[key] for r in csv.DictReader(fh) if r.get(key)}
+            self.fh = self.path.open("a", newline="")
+        else:
+            self.fh = self.path.open("w", newline="")
+            csv.writer(self.fh).writerow(self.columns)
+            self.fh.flush()
+        self._csv = csv
+
+    def write(self, rows):
+        """Write one item's rows in a single flush (a dict or a list of dicts)."""
+        import io
+        rows = [rows] if isinstance(rows, dict) else rows
+        buf = io.StringIO()
+        w = self._csv.DictWriter(buf, self.columns, extrasaction="ignore")
+        for r in rows:
+            w.writerow({k: ("" if v is None else v) for k, v in r.items()})
+        with self.lock:
+            self.fh.write(buf.getvalue())
+            self.fh.flush()
+            for r in rows:
+                self.done.add(str(r[self.key]))
+
+    def close(self):
+        self.fh.close()
+
+
+def resumable_map(fn, items, appender, key_of, workers=8):
+    """Run fn over the items not yet in appender.done; each result (dict or list of dicts) is appended as it finishes."""
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+    todo = [it for it in items if str(key_of(it)) not in appender.done]
+    print(f"{len(items) - len(todo)} done earlier, {len(todo)} to go", flush=True)
+    with ThreadPoolExecutor(workers) as ex:
+        futs = [ex.submit(fn, it) for it in todo]
+        for i, f in enumerate(as_completed(futs), 1):
+            appender.write(f.result())
+            if i % 1000 == 0:
+                print(f"{i}/{len(todo)}", flush=True)
+    appender.close()

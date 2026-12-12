@@ -21,7 +21,7 @@ import pandas as pd
 
 from collect.dnsq import canary, q
 from collect.eol import check as eol_check
-from common import CFG, DATA, RateLimiter, session
+from common import CFG, DATA, Appender, RateLimiter, session
 
 OUT = DATA / "posture"
 OUT.mkdir(parents=True, exist_ok=True)
@@ -33,9 +33,12 @@ EOL_TAGS = {"eol-product", "eol-os"}
 
 
 def ct(sample):
+    """Appends per domain; a rerun skips domains already looked up."""
     s = session()
-    rows = []
-    for d in pd.read_csv(sample, dtype=str)["domain"].dropna().unique():
+    app = Appender(OUT / "ct_subdomains.csv", ["domain", "name"], "domain")
+    doms = [d for d in pd.read_csv(sample, dtype=str)["domain"].dropna().unique() if d not in app.done]
+    print(f"{len(app.done)} domains done earlier, {len(doms)} to go", flush=True)
+    for d in doms:
         CT_LIMIT.wait()
         names = set()
         for _ in range(3):
@@ -46,8 +49,8 @@ def ct(sample):
             except Exception:
                 time.sleep(5)
         names = {n for n in names if n.endswith(d)} | {d, "www." + d}
-        rows += [{"domain": d, "name": n} for n in sorted(names)][:200]   # cap per organization
-    pd.DataFrame(rows).to_csv(OUT / "ct_subdomains.csv", index=False)
+        app.write([{"domain": d, "name": n} for n in sorted(names)][:200])   # cap per organization
+    app.close()
 
 
 def _a(name):

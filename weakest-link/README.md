@@ -33,6 +33,9 @@ The study measures the external security posture of small defense contractors an
 | `figures/make_figures.py` | Manuscript figures |
 | `manuscript/` | Elsevier `elsarticle` source; numbers are filled from `manuscript/generated/` |
 | `submission/` | Cover letter, highlights, built manuscript |
+| `ci/fetch_inputs.py` | Downloads the frame inputs (SAM.gov extract, NPPES, CMS files, MIRTA boundaries) |
+| `ci/drive.py` | Unattended runner: carries out the pipeline steps in order within a time budget; long steps resume |
+| `DEVIATIONS.md` | Every change made after registration |
 | `tests/make_synthetic.py` | Random synthetic fixture to check the analysis code runs (never used in the paper) |
 
 ## Reproduce
@@ -50,6 +53,8 @@ export WL_DATA=/secure/path/wl_data WL_PSEUDO_KEY=<long random secret>
 ./run.sh paper
 ./run.sh prospective T0_DATE                    # 12 months after T0
 ```
+
+Unattended alternative to the `frames`, `window` and `breaches` stages: `python -m ci.drive --minutes 320`, repeated until it reports the collection complete (`SAM_API_KEY` set for the SAM.gov download). The inputs are fetched by `ci/fetch_inputs.py`.
 
 If outbound port 53 is blocked, set `posture.dns_backend: doh` in `config/study.yaml`. The DNS step stops if canary records do not resolve, and the history step stops if archived headers are not readable.
 

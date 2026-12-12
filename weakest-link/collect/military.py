@@ -32,10 +32,18 @@ to_albers = Transformer.from_crs("EPSG:4326", "EPSG:5070", always_xy=True).trans
 
 
 def geocode(df):
+    """Census batch geocoder, 9,000 addresses per batch; each batch is saved so a rerun resumes."""
     s = session()
+    cache = FR / "geocode_batches"
+    cache.mkdir(exist_ok=True)
     out = []
     for start in range(0, len(df), 9000):
         part = df.iloc[start:start + 9000]
+        done = cache / f"{start:07d}_{len(df)}.csv"
+        if done.exists():
+            out += [tuple(r) for r in pd.read_csv(done).itertuples(index=False)]
+            continue
+        got = []
         buf = io.StringIO()
         w = csv.writer(buf)
         for i, r in part.iterrows():
@@ -46,7 +54,9 @@ def geocode(df):
         for row in csv.reader(io.StringIO(resp.text)):
             if len(row) >= 6 and row[2] == "Match":
                 lon, lat = map(float, row[5].split(","))
-                out.append((int(row[0]), lat, lon))
+                got.append((int(row[0]), lat, lon))
+        pd.DataFrame(got, columns=["idx", "lat", "lon"]).to_csv(done, index=False)
+        out += got
         print(f"geocoded {start + len(part)}/{len(df)}", file=sys.stderr)
     g = pd.DataFrame(out, columns=["idx", "lat", "lon"]).set_index("idx")
     return df.join(g)

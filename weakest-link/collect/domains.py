@@ -10,7 +10,8 @@ request per candidate domain. That same request supplies web indicators 5, 6 and
 (HTTPS availability, certificate validity, HSTS), so this step runs inside the registered
 collection window. Homepage HTML is kept only in memory.
 
-Output  data/frames/domains.csv  (frame_id, domain, method, confidence, web_* indicators)
+Output  data/frames/domains.csv  (frame_id, domain, method, confidence, web_* indicators).
+        Rows are appended as each organization finishes; a rerun skips organizations already done.
 
 Usage   python3 -m collect.domains data/frames/sample.csv [--workers 16]
 """
@@ -19,11 +20,9 @@ import re
 import socket
 import sys
 import urllib.robotparser
-from concurrent.futures import ThreadPoolExecutor
-
 import pandas as pd
 
-from common import DATA, RateLimiter, norm_name, registrable_domain, session
+from common import DATA, Appender, RateLimiter, norm_name, registrable_domain, resumable_map, session
 
 PARKED = re.compile(r"(domain (is )?for sale|buy this domain|parked free|godaddy\.com/park|sedoparking|hugedomains|dan\.com)", re.I)
 PLATFORM = ("facebook.com", "yelp.com", "healthgrades.com", "zocdoc.com", "linkedin.com", "google.com",
@@ -139,6 +138,10 @@ def work(row):
     return {"frame_id": row["frame_id"], "domain": "", "method": "none", "confidence": 0.0}
 
 
+COLUMNS = ["frame_id", "domain", "method", "confidence", "fetched_at",
+           "web_no_https", "web_cert_bad", "web_no_hsts", "server_headers"]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("sample")
@@ -146,10 +149,8 @@ def main():
     ap.add_argument("--out", default=str(DATA / "frames" / "domains.csv"))
     a = ap.parse_args()
     df = pd.read_csv(a.sample, dtype=str).fillna("")
-    with ThreadPoolExecutor(a.workers) as ex:
-        res = list(ex.map(work, df.to_dict("records")))
-    out = pd.DataFrame(res)
-    out.to_csv(a.out, index=False)
+    resumable_map(work, df.to_dict("records"), Appender(a.out, COLUMNS, "frame_id"), lambda r: r["frame_id"], a.workers)
+    out = pd.read_csv(a.out, dtype=str)
     print(out["method"].value_counts().to_string(), file=sys.stderr)
 
 

@@ -1,14 +1,12 @@
 """Domain registration date (covariate: domain age) from RDAP via rdap.org bootstrap.
 
-Output  data/posture/rdap.csv  (domain, created)
+Output  data/posture/rdap.csv  (domain, created; appended per domain, resumable)
 Usage   python3 -m collect.rdap data/frames/sample.csv
 """
 import sys
-from concurrent.futures import ThreadPoolExecutor
-
 import pandas as pd
 
-from common import DATA, RateLimiter, session
+from common import DATA, Appender, RateLimiter, resumable_map, session
 
 LIMIT = RateLimiter(5)
 
@@ -29,6 +27,5 @@ def created(domain):
 if __name__ == "__main__":
     if len(sys.argv) != 2:
         sys.exit(__doc__)
-    doms = pd.read_csv(sys.argv[1], dtype=str)["domain"].dropna().unique()
-    with ThreadPoolExecutor(8) as ex:
-        pd.DataFrame(list(ex.map(created, doms))).to_csv(DATA / "posture" / "rdap.csv", index=False)
+    doms = list(pd.read_csv(sys.argv[1], dtype=str)["domain"].dropna().unique())
+    resumable_map(created, doms, Appender(DATA / "posture" / "rdap.csv", ["domain", "created"], "domain"), lambda d: d, 8)

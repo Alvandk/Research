@@ -2,19 +2,18 @@
 
 Only standard public DNS queries, capped at the configured global rate.
 
-Output  data/posture/dns.csv
+Output  data/posture/dns.csv  (appended per domain; a rerun skips domains already measured)
 
 Usage   python3 -m collect.posture_dns data/frames/sample.csv [--workers 32]
 """
 import argparse
 import re
 import sys
-from concurrent.futures import ThreadPoolExecutor
 
 import pandas as pd
 
 from collect.dnsq import canary, q
-from common import CFG, DATA
+from common import CFG, DATA, Appender, resumable_map
 
 OUT = DATA / "posture"
 OUT.mkdir(parents=True, exist_ok=True)
@@ -86,18 +85,20 @@ def measure(domain):
     return row
 
 
+COLUMNS = ["domain", "spf_missing", "spf_permissive", "dmarc_missing", "dmarc_none", "dkim_found",
+           "email_platform", "mx_hosts", "a_records"]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("sample")
     ap.add_argument("--workers", type=int, default=32)
     ap.add_argument("--out", default=str(OUT / "dns.csv"))
     a = ap.parse_args()
-    doms = pd.read_csv(a.sample, dtype=str)["domain"].dropna().unique()
+    doms = list(pd.read_csv(a.sample, dtype=str)["domain"].dropna().unique())
     canary()
-    with ThreadPoolExecutor(a.workers) as ex:
-        rows = list(ex.map(measure, doms))
-    pd.DataFrame(rows).to_csv(a.out, index=False)
-    print(f"{len(rows)} domains measured", file=sys.stderr)
+    resumable_map(measure, doms, Appender(a.out, COLUMNS, "domain"), lambda d: d, a.workers)
+    print(f"{len(pd.read_csv(a.out))} domains measured", file=sys.stderr)
 
 
 if __name__ == "__main__":
