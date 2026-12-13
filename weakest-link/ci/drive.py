@@ -39,7 +39,9 @@ STEPS = [
     ("drop_inputs",  ["sh", "-c", f"rm -f {IN}/nppes.zip {IN}/sam_public_monthly.zip {IN}/dac.csv"], ["draw"], [], None),
     # Registered 14-day collection window
     ("domains",      PY + ["collect.domains", str(FR / "candidates.csv"), "--workers", "16"], ["draw"], [], "osf"),
-    ("finalize",     PY + ["collect.sample", "finalize"], ["domains"], [], "osf"),
+    ("extend",       PY + ["collect.sample", "extend"], ["domains"], [], "osf"),
+    ("domains_ext",  PY + ["collect.domains", str(FR / "candidates.csv"), "--workers", "16"], ["extend"], [], "osf"),
+    ("finalize",     PY + ["collect.sample", "finalize"], ["domains_ext"], [], "osf"),
     ("dns",          PY + ["collect.posture_dns", str(FR / "sample.csv")], ["finalize"], [], "osf"),
     ("rdap",         PY + ["collect.rdap", str(FR / "sample.csv")], ["finalize"], [], "osf"),
     ("ct",           PY + ["collect.exposure", "ct", str(FR / "sample.csv")], ["finalize"], [], "osf"),
