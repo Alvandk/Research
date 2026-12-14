@@ -32,24 +32,70 @@ SHARED_TAGS = {"cdn", "cloud"}
 EOL_TAGS = {"eol-product", "eol-os"}
 
 
-def ct(sample):
-    """Appends per domain; a rerun skips domains already looked up."""
-    s = session()
+CT_SQL = ("SELECT DISTINCT lower(cai.NAME_VALUE) FROM certificate_and_identities cai "
+          "WHERE plainto_tsquery('certwatch', %s) @@ identities(cai.CERTIFICATE) AND cai.NAME_VALUE ILIKE %s LIMIT 5000")
+
+
+def _ct_http(s, d):
+    for _ in range(2):
+        try:
+            CT_LIMIT.wait()
+            r = s.get("https://crt.sh/", params={"q": f"%.{d}", "output": "json", "exclude": "expired"}, timeout=60)
+            return {n.strip().lower().lstrip("*.") for e in r.json() for n in e["name_value"].split("\n")}
+        except Exception:
+            time.sleep(5)
+    return set()
+
+
+def ct(sample, workers=4):
+    """Subdomains from Certificate Transparency (crt.sh), through crt.sh's public read-only database
+    (the same data as its web search, which answers too slowly for this sample). Each worker keeps one
+    connection; a query the server cancels for size falls back to the web search. Appends per domain;
+    a rerun skips domains already looked up."""
+    import threading
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+    import psycopg2
     app = Appender(OUT / "ct_subdomains.csv", ["domain", "name"], "domain")
     doms = [d for d in pd.read_csv(sample, dtype=str)["domain"].dropna().unique() if d not in app.done]
     print(f"{len(app.done)} domains done earlier, {len(doms)} to go", flush=True)
-    for d in doms:
-        CT_LIMIT.wait()
-        names = set()
+    local = threading.local()
+    s = session()
+
+    def conn():
+        if getattr(local, "c", None) is None or local.c.closed:
+            local.c = psycopg2.connect(host="crt.sh", port=5432, user="guest", dbname="certwatch", connect_timeout=30)
+            local.c.autocommit = True
+        return local.c
+
+    def one(d):
+        names = None
         for _ in range(3):
             try:
-                r = s.get("https://crt.sh/", params={"q": f"%.{d}", "output": "json"}, timeout=60)
-                names = {n.strip().lower().lstrip("*.") for e in r.json() for n in e["name_value"].split("\n")}
+                cur = conn().cursor()
+                cur.execute(CT_SQL, (d, "%" + d))
+                names = {r[0].strip().lstrip("*.") for r in cur.fetchall()}
+                break
+            except psycopg2.errors.QueryCanceled:
+                names = _ct_http(s, d)
                 break
             except Exception:
-                time.sleep(5)
-        names = {n for n in names if n.endswith(d)} | {d, "www." + d}
-        app.write([{"domain": d, "name": n} for n in sorted(names)][:200])   # cap per organization
+                try:
+                    local.c.close()
+                except Exception:
+                    pass
+                local.c = None
+                time.sleep(10)
+        if names is None:
+            names = _ct_http(s, d)
+        names = {n for n in names if n == d or n.endswith("." + d)} | {d, "www." + d}
+        return [{"domain": d, "name": n} for n in sorted(names)][:200]   # cap per organization
+
+    with ThreadPoolExecutor(workers) as ex:
+        futs = [ex.submit(one, d) for d in doms]
+        for i, f in enumerate(as_completed(futs), 1):
+            app.write(f.result())
+            if i % 500 == 0:
+                print(f"{i}/{len(doms)}", flush=True)
     app.close()
 
 
@@ -60,7 +106,9 @@ def _a(name):
 def resolve(sample):
     canary()
     from concurrent.futures import ThreadPoolExecutor
-    sub = pd.read_csv(OUT / "ct_subdomains.csv", dtype=str)
+    sub = pd.read_csv(OUT / "ct_subdomains.csv", dtype=str).dropna()
+    own = (sub["name"] == sub["domain"]) | sub.apply(lambda r: r["name"].endswith("." + r["domain"]), axis=1)
+    sub = sub[own]          # names under the organization's own domain only
     dns_ = pd.read_csv(OUT / "dns.csv", dtype=str).set_index("domain")
     with ThreadPoolExecutor(32) as ex:
         ips = list(ex.map(_a, sub["name"]))
@@ -70,7 +118,7 @@ def resolve(sample):
             if ip and ip != "nan":
                 rows.append({"domain": d, "name": d, "ip": ip, "source": "a"})
         for mx in str(r.get("mx_hosts", "")).split(";"):
-            if mx and mx.endswith(d):            # self-hosted mail only
+            if mx and (mx == d or mx.endswith("." + d)):   # self-hosted mail only
                 rows += [{"domain": d, "name": mx, "ip": ip, "source": "mx"} for ip in _a(mx)]
     df = pd.DataFrame(rows)
     df["rank"] = df["source"].map({"a": 0, "mx": 1, "ct": 2})

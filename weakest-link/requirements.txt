@@ -11,3 +11,4 @@ tldextract>=5
 shapely>=2.0
 pyproj>=3.6
 pypdf>=4
+psycopg2-binary>=2.9
